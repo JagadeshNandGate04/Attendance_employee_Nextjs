@@ -190,9 +190,12 @@ export default function TopNav({
   const menuRef = useRef<HTMLDivElement>(null);
   const notificationsRef = useRef<HTMLDivElement>(null);
   const visibleUnreadCount = isHydrated ? unreadCount : 0;
+
+  // Hydration fix: server and first client render both use DEFAULT_USER,
+  // the real user is applied only after hydration completes.
   const resolvedUser = useMemo(() => {
     if (user) return user;
-    if (!authUser) return DEFAULT_USER;
+    if (!isHydrated || !authUser) return DEFAULT_USER;
     const initials = authUser.name
       .split(/\s+/)
       .map((part) => part[0] ?? '')
@@ -206,7 +209,7 @@ export default function TopNav({
       role: authUser.designation || authUser.role || DEFAULT_USER.role,
       email: authUser.email || DEFAULT_USER.email,
     };
-  }, [authUser, user]);
+  }, [authUser, user, isHydrated]);
 
   const handleLogout = async () => {
     try {
@@ -613,16 +616,7 @@ export default function TopNav({
                   )}
                 </div>
 
-                {/* Panel footer */}
-                <footer className="shrink-0 border-t border-[#E5DDCE] bg-[#FAF7F0] p-2.5">
-                  <Link
-                    href="/notifications"
-                    onClick={() => setNotificationsOpen(false)}
-                    className="flex w-full items-center justify-center rounded-xl border border-[#D9E2D2] bg-[#F6F8F3] px-4 py-2 text-sm font-bold text-[#46513F] transition hover:border-[#5D6953] hover:bg-[#EAF0E6] active:scale-95"
-                  >
-                    View all notifications
-                  </Link>
-                </footer>
+                {/* "View all notifications" footer removed */}
               </section>
             )}
           </div>

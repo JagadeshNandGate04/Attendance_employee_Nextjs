@@ -3,6 +3,8 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import TopNav from '../../components/topNavBar';
+import DatePicker from '../../components/DatePicker';
+import TimePicker, { formatTime12 } from '../../components/TimePicker';
 import { useAppDispatch, useAppSelector } from '../../store/hooks';
 import {
   applyForRegularization,
@@ -316,43 +318,44 @@ export default function ApplyRegularizationPage() {
                   </legend>
                   <div className="grid grid-cols-1 gap-x-5 gap-y-4 sm:grid-cols-2 xl:grid-cols-3">
                     {/* Work Date */}
-                    <label className={labelClassName}>
-                      Work date <span className="text-[#C85D44]">*</span>
-                      <input
-                        type="date"
-                        required
+                    <div>
+                      <span className={labelClassName}>
+                        Work date <span className="text-[#C85D44]">*</span>
+                      </span>
+                      <DatePicker
+                        ariaLabel="Work date"
                         value={workDate}
-                        onChange={(event) => setWorkDate(event.target.value)}
-                        className={fieldClassName}
+                        onChange={setWorkDate}
                       />
-                    </label>
+                    </div>
 
                     {/* Claimed Check-in Time */}
                     {showIn && (
-                      <label className={labelClassName}>
-                        Claimed check-in time <span className="text-[#C85D44]">*</span>
-                        <input
-                          type="time"
-                          required
+                      <div>
+                        <span className={labelClassName}>
+                          Claimed check-in time <span className="text-[#C85D44]">*</span>
+                        </span>
+                        <TimePicker
+                          ariaLabel="Claimed check-in time"
                           value={claimedIn}
-                          onChange={(event) => setClaimedIn(event.target.value)}
-                          className={fieldClassName}
+                          onChange={setClaimedIn}
                         />
-                      </label>
+                      </div>
                     )}
 
                     {/* Claimed Check-out Time */}
                     {showOut && (
-                      <label className={labelClassName}>
-                        Claimed check-out time <span className="text-[#C85D44]">*</span>
-                        <input
-                          type="time"
-                          required
+                      <div>
+                        <span className={labelClassName}>
+                          Claimed check-out time <span className="text-[#C85D44]">*</span>
+                        </span>
+                        <TimePicker
+                          ariaLabel="Claimed check-out time"
                           value={claimedOut}
-                          onChange={(event) => setClaimedOut(event.target.value)}
-                          className={fieldClassName}
+                          onChange={setClaimedOut}
+                          align="right"
                         />
-                      </label>
+                      </div>
                     )}
                   </div>
                 </fieldset>
@@ -435,13 +438,13 @@ export default function ApplyRegularizationPage() {
                   <div className="flex items-center justify-between gap-3">
                     <span className="font-semibold text-[#D8DEC7]">Check-in</span>
                     <span className="font-black text-white">
-                      {showIn ? claimedIn || '—' : 'Not needed'}
+                      {showIn ? formatTime12(claimedIn) || '—' : 'Not needed'}
                     </span>
                   </div>
                   <div className="flex items-center justify-between gap-3">
                     <span className="font-semibold text-[#D8DEC7]">Check-out</span>
                     <span className="font-black text-white">
-                      {showOut ? claimedOut || '—' : 'Not needed'}
+                      {showOut ? formatTime12(claimedOut) || '—' : 'Not needed'}
                     </span>
                   </div>
                   <div className="flex items-center justify-between gap-3">

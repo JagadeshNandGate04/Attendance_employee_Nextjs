@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import TopNav from '../../components/topNavBar';
+import DatePicker from '../../components/DatePicker';
 import { useAppDispatch, useAppSelector } from '../../store/hooks';
 import { applyForLeave } from '../../store/request/requestSlice';
 import { useRequestQuery } from '../useRequestQuery'
@@ -115,6 +116,11 @@ export default function ApplyLeavePage() {
     event.preventDefault();
     setError(null);
     const payload = { from_date: fromDate, to_date: toDate, reason: form.reason.trim() };
+
+    if (!payload.from_date || !payload.to_date) {
+      setError('Please select both the start date and the end date.');
+      return;
+    }
 
     if (!payload.reason) {
       setError('Please enter a reason for your leave request.');
@@ -346,33 +352,29 @@ export default function ApplyLeavePage() {
                   </legend>
                   <div className="grid grid-cols-1 gap-x-5 gap-y-4 sm:grid-cols-2 xl:grid-cols-3">
                     {/* From Date */}
-                    <label className={labelClassName}>
-                      From date <span className="text-[#C85D44]">*</span>
-                      <input
-                        type="date"
-                        required
+                    <div>
+                      <span className={labelClassName}>
+                        From date <span className="text-[#C85D44]">*</span>
+                      </span>
+                      <DatePicker
+                        ariaLabel="From date"
                         value={fromDate}
-                        onChange={(event) =>
-                          setForm((current) => ({ ...current, from_date: event.target.value }))
-                        }
-                        className={fieldClassName}
+                        onChange={(value) => setForm((current) => ({ ...current, from_date: value }))}
                       />
-                    </label>
+                    </div>
 
                     {/* To Date */}
-                    <label className={labelClassName}>
-                      To date <span className="text-[#C85D44]">*</span>
-                      <input
-                        type="date"
-                        required
+                    <div>
+                      <span className={labelClassName}>
+                        To date <span className="text-[#C85D44]">*</span>
+                      </span>
+                      <DatePicker
+                        ariaLabel="To date"
                         min={fromDate || undefined}
                         value={toDate}
-                        onChange={(event) =>
-                          setForm((current) => ({ ...current, to_date: event.target.value }))
-                        }
-                        className={fieldClassName}
+                        onChange={(value) => setForm((current) => ({ ...current, to_date: value }))}
                       />
-                    </label>
+                    </div>
 
                     {/* Attendance Type */}
                     <label className={`${labelClassName} sm:col-span-2 xl:col-span-1`}>

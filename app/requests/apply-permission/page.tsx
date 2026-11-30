@@ -3,6 +3,8 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import TopNav from '../../components/topNavBar';
+import DatePicker from '../../components/DatePicker';
+import TimePicker, { formatTime12 } from '../../components/TimePicker';
 import { useAppDispatch, useAppSelector } from '../../store/hooks';
 import { applyForPermission } from '../../store/request/requestSlice';
 import { useRequestQuery } from '../useRequestQuery';
@@ -43,18 +45,6 @@ function ClockIcon({ className = 'h-4 w-4' }: IconProps) {
     <svg className={className} fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24" aria-hidden="true">
       <circle cx="12" cy="12" r="10" />
       <polyline points="12 6 12 12 16 14" />
-    </svg>
-  );
-}
-
-function PaperclipIcon({ className = 'h-4 w-4' }: IconProps) {
-  return (
-    <svg className={className} fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24" aria-hidden="true">
-      <path
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        d="M21.44 11.05l-9.19 9.19a6 6 0 01-8.49-8.49l9.19-9.19a4 4 0 015.66 5.66l-9.2 9.19a2 2 0 01-2.83-2.83l8.49-8.48"
-      />
     </svg>
   );
 }
@@ -104,7 +94,6 @@ export default function ApplyPermissionPage() {
     end_time: '',
     reason: '',
   });
-  const [attachmentName, setAttachmentName] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [submitted, setSubmitted] = useState(false);
   const permissionDate = form.perm_date ?? initialDate;
@@ -117,6 +106,17 @@ export default function ApplyPermissionPage() {
     event.preventDefault();
     setError(null);
     const reason = form.reason.trim();
+
+    if (!permissionDate) {
+      setError('Please select the permission date.');
+      return;
+    }
+
+    if (!form.start_time || !form.end_time) {
+      setError('Please enter both the start time and the end time.');
+      return;
+    }
+
     const minutes = getMinutesBetween(form.start_time, form.end_time);
 
     if (!reason) {
@@ -186,7 +186,7 @@ export default function ApplyPermissionPage() {
   // Display-only values for the summary panel
   const sessionLabel = SESSION_OPTIONS.find((option) => option.value === form.session_type)?.label ?? '';
   const timeRangeLabel =
-    form.start_time && form.end_time ? `${form.start_time.slice(0, 5)} – ${form.end_time.slice(0, 5)}` : '—';
+    form.start_time && form.end_time ? `${formatTime12(form.start_time)} – ${formatTime12(form.end_time)}` : '—';
 
   return (
     <div className="relative min-h-screen w-full overflow-x-hidden bg-[#FBF7F0] font-sans text-stone-800 antialiased selection:bg-[#707C65] selection:text-white p-3 sm:p-5 md:p-7 lg:p-9">
@@ -378,47 +378,40 @@ export default function ApplyPermissionPage() {
                   </legend>
                   <div className="grid grid-cols-1 gap-x-5 gap-y-4 sm:grid-cols-2 xl:grid-cols-4">
                     {/* Permission Date */}
-                    <label className={labelClassName}>
-                      Permission date <span className="text-[#C85D44]">*</span>
-                      <input
-                        type="date"
-                        required
+                    <div>
+                      <span className={labelClassName}>
+                        Permission date <span className="text-[#C85D44]">*</span>
+                      </span>
+                      <DatePicker
+                        ariaLabel="Permission date"
                         value={permissionDate}
-                        onChange={(event) =>
-                          setForm((current) => ({ ...current, perm_date: event.target.value }))
-                        }
-                        className={fieldClassName}
+                        onChange={(value) => setForm((current) => ({ ...current, perm_date: value }))}
                       />
-                    </label>
+                    </div>
 
                     {/* Start Time */}
-                    <label className={labelClassName}>
-                      Start time <span className="text-[#C85D44]">*</span>
-                      <input
-                        type="time"
-                        required
+                    <div>
+                      <span className={labelClassName}>
+                        Start time <span className="text-[#C85D44]">*</span>
+                      </span>
+                      <TimePicker
+                        ariaLabel="Start time"
                         value={form.start_time}
-                        onChange={(event) =>
-                          setForm((current) => ({ ...current, start_time: event.target.value }))
-                        }
-                        className={fieldClassName}
+                        onChange={(value) => setForm((current) => ({ ...current, start_time: value }))}
                       />
-                    </label>
+                    </div>
 
                     {/* End Time */}
-                    <label className={labelClassName}>
-                      End time <span className="text-[#C85D44]">*</span>
-                      <input
-                        type="time"
-                        required
-                        min={form.start_time || undefined}
+                    <div>
+                      <span className={labelClassName}>
+                        End time <span className="text-[#C85D44]">*</span>
+                      </span>
+                      <TimePicker
+                        ariaLabel="End time"
                         value={form.end_time}
-                        onChange={(event) =>
-                          setForm((current) => ({ ...current, end_time: event.target.value }))
-                        }
-                        className={fieldClassName}
+                        onChange={(value) => setForm((current) => ({ ...current, end_time: value }))}
                       />
-                    </label>
+                    </div>
 
                     {/* Live Duration Indicator Pill */}
                     <div className="flex flex-col">
@@ -435,64 +428,31 @@ export default function ApplyPermissionPage() {
                   </div>
                 </fieldset>
 
-                {/* Group 3: Reason + attachment */}
+                {/* Group 3: Reason */}
                 <fieldset className="rounded-2xl border border-[#E5DDCE] bg-[#F7F3EB] p-4 sm:p-5">
                   <legend className="px-2 text-xs font-black uppercase tracking-wider text-[#46513F]">
                     Details
                   </legend>
-                  <div className="grid grid-cols-1 gap-x-5 gap-y-4 lg:grid-cols-2">
-                    {/* Reason Textarea */}
-                    <label className={labelClassName}>
-                      Reason <span className="text-[#C85D44]">*</span>
-                      <textarea
-                        required
-                        rows={6}
-                        maxLength={1000}
-                        value={form.reason}
-                        onChange={(event) =>
-                          setForm((current) => ({ ...current, reason: event.target.value }))
-                        }
-                        placeholder="Enter the specific reason for requesting this permission slot..."
-                        className={`${fieldClassName} resize-y leading-relaxed`}
-                      />
-                      <span className="mt-1.5 block text-right text-xs font-medium tabular-nums text-stone-400">
-                        {form.reason.length}/1000
-                      </span>
-                    </label>
-
-                    {/* Attachment Box */}
-                    <div>
-                      <label className={labelClassName} htmlFor="permission-attachment">
-                        Attachment <span className="font-medium text-stone-400">(optional)</span>
-                      </label>
-                      <label
-                        htmlFor="permission-attachment"
-                        className="mt-2 flex min-h-[148px] cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-[#E5DDCE] bg-white p-4 text-center transition hover:border-[#5D6953] hover:bg-[#F6F8F3] focus-within:border-[#5D6953] focus-within:ring-2 focus-within:ring-[#5D6953]/20"
-                      >
-                        <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#F7F3EB] text-[#5D6953]">
-                          <PaperclipIcon className="h-5 w-5" />
-                        </span>
-                        <span className="text-sm font-bold text-stone-800">
-                          {attachmentName ? 'Change file' : 'Choose a file to attach'}
-                        </span>
-                        <span className="max-w-full break-all text-xs font-semibold text-stone-500">
-                          {attachmentName
-                            ? `Selected: ${attachmentName}`
-                            : 'No file chosen (PDF, PNG, JPG up to 10MB)'}
-                        </span>
-                        <input
-                          id="permission-attachment"
-                          type="file"
-                          accept="image/*,.pdf"
-                          onChange={(event) => setAttachmentName(event.target.files?.[0]?.name || '')}
-                          className="sr-only"
-                        />
-                      </label>
-                      <p className="mt-1.5 text-xs font-medium text-stone-500">
-                        Session type, permission count, and attachments are processed locally alongside the payload. Duration is computed directly from start &amp; end times.
-                      </p>
-                    </div>
-                  </div>
+                  <label className={labelClassName}>
+                    Reason <span className="text-[#C85D44]">*</span>
+                    <textarea
+                      required
+                      rows={6}
+                      maxLength={1000}
+                      value={form.reason}
+                      onChange={(event) =>
+                        setForm((current) => ({ ...current, reason: event.target.value }))
+                      }
+                      placeholder="Enter the specific reason for requesting this permission slot..."
+                      className={`${fieldClassName} resize-y leading-relaxed`}
+                    />
+                    <span className="mt-1.5 block text-right text-xs font-medium tabular-nums text-stone-400">
+                      {form.reason.length}/1000
+                    </span>
+                  </label>
+                  <p className="mt-1 text-xs font-medium text-stone-500">
+                    Duration is computed directly from the start &amp; end times.
+                  </p>
                 </fieldset>
 
                 {/* Error Banner */}

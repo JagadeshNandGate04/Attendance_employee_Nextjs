@@ -7,6 +7,7 @@ import {
   Save, Trash2, UsersRound, X, type LucideIcon,
 } from 'lucide-react';
 import TopNav from '../components/topNavBar';
+import DatePicker from '../components/DatePicker';
 import { useAppDispatch, useAppSelector } from '../store/hooks';
 import {
   fetchEmployeeProfile, fetchProfilePicture, fetchProfileSection, submitProfileRequest, uploadProfilePicture,
@@ -462,11 +463,12 @@ export default function ProfilePage() {
                 </div>
               </nav>
 
-              {/* Main Content Area */}
-              <div className={`min-w-0 overflow-hidden rounded-3xl border ${theme.border} bg-white shadow-[0_12px_30px_rgba(72,60,45,0.05)]`}>
+              {/* Main Content Area
+                  (overflow is visible while editing so the calendar popup is never clipped) */}
+              <div className={`min-w-0 ${editing ? 'overflow-visible' : 'overflow-hidden'} rounded-3xl border ${theme.border} bg-white shadow-[0_12px_30px_rgba(72,60,45,0.05)]`}>
 
                 {/* Section Header - Uses Section Theme Colors */}
-                <div className={`flex flex-wrap items-center justify-between gap-4 border-b ${theme.headerBorder} ${theme.headerBg} px-5 py-5 sm:px-7 sm:py-6`}>
+                <div className={`flex flex-wrap items-center justify-between gap-4 border-b ${theme.headerBorder} ${theme.headerBg} ${editing ? 'rounded-t-3xl' : ''} px-5 py-5 sm:px-7 sm:py-6`}>
                   <div className="flex min-w-0 items-center gap-4">
                     <div className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border ${theme.border} ${theme.iconBg} ${theme.iconText} shadow-sm sm:h-14 sm:w-14`}>
                       <active.icon size={24} />
@@ -554,7 +556,7 @@ export default function ProfilePage() {
 
                 {/* Edit Form */}
                 {editing ? (
-                  <form onSubmit={submit} className={theme.bg}>
+                  <form onSubmit={submit} className={`${theme.bg} rounded-b-3xl`}>
                     <div className="px-5 pt-5 sm:px-7 sm:pt-6">
                       <p className={`inline-flex items-center gap-2 rounded-full border ${theme.headerBorder} bg-white/80 px-3 py-1 text-xs font-bold ${theme.text}`}>
                         {original ? <Pencil size={13} aria-hidden="true" /> : <Plus size={13} aria-hidden="true" />}
@@ -562,22 +564,34 @@ export default function ProfilePage() {
                       </p>
                     </div>
                     <div className="grid gap-x-5 gap-y-5 px-5 pb-6 pt-4 sm:grid-cols-2 sm:px-7 sm:pb-7 xl:grid-cols-3">
-                      {editFields.map((field) => (
-                        <label key={field.key} className={`block text-sm font-bold text-stone-700 ${field.wide ? 'sm:col-span-2' : ''}`}>
-                          {field.label}
-                          {field.options ? (
-                            <select value={draft[field.key] || ''} onChange={(event) => setDraft((current) => ({ ...current, [field.key]: event.target.value }))} className={inputClass}>
-                              <option value="">Select {field.label.toLowerCase()}</option>
-                              {draft[field.key] && !field.options.includes(draft[field.key]) && <option value={draft[field.key]}>{draft[field.key]}</option>}
-                              {field.options.map((option) => <option key={option} value={option}>{option.replaceAll('_', ' ')}</option>)}
-                            </select>
-                          ) : (
-                            <input type={field.type || 'text'} step={field.type === 'number' ? (field.key === 'retirement_age' ? '1' : 'any') : undefined} min={field.type === 'number' ? 0 : undefined} value={draft[field.key] || ''} onChange={(event) => setDraft((current) => ({ ...current, [field.key]: event.target.value }))} className={inputClass} />
-                          )}
-                        </label>
-                      ))}
+                      {editFields.map((field) =>
+                        field.type === 'date' ? (
+                          <div key={field.key} className={`block text-sm font-bold text-stone-700 ${field.wide ? 'sm:col-span-2' : ''}`}>
+                            <span>{field.label}</span>
+                            <DatePicker
+                              ariaLabel={field.label}
+                              value={draft[field.key] || ''}
+                              onChange={(value) => setDraft((current) => ({ ...current, [field.key]: value }))}
+                              min={field.key === 'to_date' ? draft.from_date || undefined : undefined}
+                            />
+                          </div>
+                        ) : (
+                          <label key={field.key} className={`block text-sm font-bold text-stone-700 ${field.wide ? 'sm:col-span-2' : ''}`}>
+                            {field.label}
+                            {field.options ? (
+                              <select value={draft[field.key] || ''} onChange={(event) => setDraft((current) => ({ ...current, [field.key]: event.target.value }))} className={inputClass}>
+                                <option value="">Select {field.label.toLowerCase()}</option>
+                                {draft[field.key] && !field.options.includes(draft[field.key]) && <option value={draft[field.key]}>{draft[field.key]}</option>}
+                                {field.options.map((option) => <option key={option} value={option}>{option.replaceAll('_', ' ')}</option>)}
+                              </select>
+                            ) : (
+                              <input type={field.type || 'text'} step={field.type === 'number' ? (field.key === 'retirement_age' ? '1' : 'any') : undefined} min={field.type === 'number' ? 0 : undefined} value={draft[field.key] || ''} onChange={(event) => setDraft((current) => ({ ...current, [field.key]: event.target.value }))} className={inputClass} />
+                            )}
+                          </label>
+                        )
+                      )}
                     </div>
-                    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#E5DDCE] bg-white/60 px-5 py-4 sm:px-7">
+                    <div className="flex flex-wrap items-center justify-between gap-3 rounded-b-3xl border-t border-[#E5DDCE] bg-white/60 px-5 py-4 sm:px-7">
                       <p className="flex items-center gap-2 text-sm font-medium text-stone-600">
                         <Info size={16} className="shrink-0 text-[#707C65]" aria-hidden="true" />
                         Changes are subject to approval.
@@ -653,13 +667,13 @@ export default function ProfilePage() {
                 {/* Pending Requests */}
                 {!editing && (
                   (active.id === 'personal' && personalTab === 'pending')
-                  ||                   (active.id === 'addresses' && addressesTab === 'pending')
-                  ||                   (active.id === 'emergency' && emergencyTab === 'pending')
-                  ||                   (active.id === 'family' && familyTab === 'pending')
-                  ||                   (active.id === 'education' && educationTab === 'pending')
-                  ||                   (active.id === 'experience' && experienceTab === 'pending')
-                  ||                   (active.id === 'identity' && identityTab === 'pending')
-                  ||                   (active.id === 'bank' && bankTab === 'pending')
+                  || (active.id === 'addresses' && addressesTab === 'pending')
+                  || (active.id === 'emergency' && emergencyTab === 'pending')
+                  || (active.id === 'family' && familyTab === 'pending')
+                  || (active.id === 'education' && educationTab === 'pending')
+                  || (active.id === 'experience' && experienceTab === 'pending')
+                  || (active.id === 'identity' && identityTab === 'pending')
+                  || (active.id === 'bank' && bankTab === 'pending')
                   || (active.id !== 'personal' && active.id !== 'addresses' && active.id !== 'emergency' && active.id !== 'family' && active.id !== 'education' && active.id !== 'experience' && active.id !== 'identity' && active.id !== 'bank' && pending.length > 0)
                 ) && (
                   <div className="border-t border-[#EDD7BE] bg-[#FDF8F0] px-5 py-5 sm:px-7 sm:py-6">

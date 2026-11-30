@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import TopNav from '../components/topNavBar';
@@ -140,9 +140,11 @@ const STATUS_FILTERS = ['All', 'Pending', 'Approved', 'Cancelled', 'Rejected'];
 
 const REQUEST_TYPES: RequestCategory[] = ['LEAVE', 'PERMISSION', 'REGULARIZE'];
 
+const MONTH_PATTERN = /^\d{4}-(0[1-9]|1[0-2])$/;
+
 // Display-only month label ("November 2026"). Guarded so a malformed value never throws while rendering.
 const getMonthLabel = (monthValue: string) => {
-  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(monthValue)) return '';
+  if (!MONTH_PATTERN.test(monthValue)) return '';
   return new Intl.DateTimeFormat('en-US', {
     month: 'long',
     year: 'numeric',
@@ -349,6 +351,180 @@ function TypeTile({ type }: { type: RequestCategory }) {
       className={`flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-2xl text-white shadow-sm ring-1 ring-black/5 ${theme.tile}`}
     >
       <Icon className="h-6 w-6" />
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/*  Themed month picker (replaces the native browser month popup)      */
+/*  Value format is the same as <input type="month">: "YYYY-MM"        */
+/* ------------------------------------------------------------------ */
+
+const MONTH_SHORT_LABELS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+function ThemedMonthPicker({
+  value,
+  onChange,
+}: {
+  value: string;
+  onChange: (month: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [viewYear, setViewYear] = useState(0);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (event: MouseEvent) => {
+      if (rootRef.current && !rootRef.current.contains(event.target as Node)) {
+        setOpen(false);
+      }
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setOpen(false);
+        triggerRef.current?.focus();
+      }
+    };
+    document.addEventListener('mousedown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDown);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [open]);
+
+  // Current month key (local time, same as the page's default month). Only computed while open.
+  let currentMonthKey = '';
+  if (open) {
+    const now = new Date();
+    currentMonthKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  }
+
+  const toggle = () => {
+    if (!open) {
+      setViewYear(MONTH_PATTERN.test(value) ? Number(value.slice(0, 4)) : new Date().getFullYear());
+    }
+    setOpen((current) => !current);
+  };
+
+  const pick = (month: string) => {
+    onChange(month);
+    setOpen(false);
+    triggerRef.current?.focus();
+  };
+
+  const navBtn =
+    'flex h-9 w-9 items-center justify-center rounded-xl border border-[#E5DDCE] bg-white text-[#46513F] transition hover:border-[#5D6953] hover:bg-[#EAF0E6] active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5D6953]';
+
+  const triggerLabel = getMonthLabel(value) || 'Select month';
+
+  return (
+    <div ref={rootRef} className="relative">
+      <button
+        ref={triggerRef}
+        type="button"
+        aria-label={`Filter requests by month, ${triggerLabel}`}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        onClick={toggle}
+        className="flex items-center gap-2 rounded-xl border border-[#E5DDCE] bg-[#FCFAF7] px-3.5 py-2.5 text-sm text-stone-700 transition hover:border-[#707C65] hover:bg-[#F6F8F3] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5D6953]"
+      >
+        <CalendarIcon className="h-4 w-4 text-[#707C65]" />
+        <span className="text-xs font-black uppercase tracking-wider text-[#5D6953]">Month</span>
+        <span className="min-w-[8.5rem] text-left font-bold text-stone-900">{triggerLabel}</span>
+        <svg
+          className={`h-4 w-4 text-stone-400 transition-transform ${open ? 'rotate-180' : ''}`}
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2.5"
+          viewBox="0 0 24 24"
+          aria-hidden="true"
+        >
+          <path strokeLinecap="round" strokeLinejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5" />
+        </svg>
+      </button>
+
+      {open && viewYear > 0 && (
+        <div
+          role="dialog"
+          aria-label="Choose month"
+          className="absolute left-0 top-full z-30 mt-2 w-[min(288px,calc(100vw-3rem))] rounded-2xl border border-[#E5DDCE] bg-[#FCFAF7] p-4 shadow-[0_16px_40px_rgba(50,56,44,0.2)] ring-2 ring-black/5 sm:left-auto sm:right-0"
+        >
+          {/* Year header */}
+          <div className="flex items-center justify-between gap-2">
+            <button
+              type="button"
+              onClick={() => setViewYear((year) => year - 1)}
+              aria-label="Previous year"
+              className={navBtn}
+            >
+              <svg className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24" aria-hidden="true">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
+              </svg>
+            </button>
+            <p className="text-base font-black tabular-nums text-stone-900" aria-live="polite">
+              {viewYear}
+            </p>
+            <button
+              type="button"
+              onClick={() => setViewYear((year) => year + 1)}
+              aria-label="Next year"
+              className={navBtn}
+            >
+              <svg className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24" aria-hidden="true">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
+              </svg>
+            </button>
+          </div>
+
+          {/* Month grid */}
+          <div className="mt-3 grid grid-cols-3 gap-2">
+            {MONTH_SHORT_LABELS.map((label, index) => {
+              const monthKey = `${viewYear}-${String(index + 1).padStart(2, '0')}`;
+              const isSelected = monthKey === value;
+              const isCurrent = monthKey === currentMonthKey;
+              return (
+                <button
+                  key={monthKey}
+                  type="button"
+                  onClick={() => pick(monthKey)}
+                  aria-pressed={isSelected}
+                  aria-label={`${getMonthLabel(monthKey)}${isCurrent ? ', this month' : ''}`}
+                  className={`flex h-11 items-center justify-center rounded-xl text-sm font-bold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5D6953] ${
+                    isSelected
+                      ? 'bg-[#5D6953] text-white shadow-sm'
+                      : isCurrent
+                        ? 'border border-[#C87961] bg-[#FEF1EC] text-[#B24832] hover:bg-[#FCE5DC]'
+                        : 'text-stone-800 hover:bg-[#EAF0E6] hover:text-[#46513F]'
+                  }`}
+                >
+                  {label}
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Footer */}
+          <div className="mt-3 flex items-center justify-between border-t border-[#ECE3D3] pt-3">
+            <button
+              type="button"
+              onClick={() => setOpen(false)}
+              className="rounded-lg px-3 py-1.5 text-sm font-bold text-stone-600 transition hover:bg-[#EFE9DF] hover:text-stone-800"
+            >
+              Close
+            </button>
+            <button
+              type="button"
+              onClick={() => pick(currentMonthKey)}
+              className="rounded-lg bg-[#C87961] px-3.5 py-1.5 text-sm font-bold text-white shadow-sm transition hover:bg-[#B86A54] active:scale-95"
+            >
+              This month
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -834,19 +1010,7 @@ export default function EmployeeRequestsPage() {
 
             {/* Month Selector & Reset */}
             <div className="flex flex-wrap items-center gap-2.5">
-              <label className="flex items-center gap-2 rounded-xl border border-[#E5DDCE] bg-[#FCFAF7] px-3.5 py-2.5 text-sm text-stone-700">
-                <CalendarIcon className="h-4 w-4 text-[#707C65]" />
-                <span className="text-xs font-black uppercase tracking-wider text-[#5D6953]">
-                  Month
-                </span>
-                <input
-                  type="month"
-                  value={selectedMonth}
-                  onChange={(event) => setSelectedMonth(event.target.value)}
-                  aria-label="Filter requests by month"
-                  className="w-[150px] bg-transparent font-bold text-stone-900 outline-none"
-                />
-              </label>
+              <ThemedMonthPicker value={selectedMonth} onChange={setSelectedMonth} />
 
               <button
                 type="button"
