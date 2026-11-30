@@ -161,6 +161,12 @@ interface DurationDetails {
   permission: string;
 }
 
+interface PunchLogDetails {
+  date: string;
+  day: string;
+  logs: string[];
+}
+
 function DurationDialog({ details, onClose }: { details: DurationDetails; onClose: () => void }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
 
@@ -227,6 +233,75 @@ function DurationDialog({ details, onClose }: { details: DurationDetails; onClos
   );
 }
 
+function PunchLogDialog({ details, onClose }: { details: PunchLogDetails; onClose: () => void }) {
+  const dialogRef = useRef<HTMLDialogElement>(null);
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    dialog.showModal();
+    return () => dialog.close();
+  }, []);
+
+  return (
+    <dialog
+      ref={dialogRef}
+      aria-labelledby="punch-log-dialog-title"
+      onCancel={(event) => {
+        event.preventDefault();
+        onClose();
+      }}
+      className="m-auto w-[min(540px,calc(100vw-2rem))] rounded-3xl border border-[#ECE3D3] bg-[#FCFAF7] p-0 text-stone-800 shadow-[0_24px_64px_rgba(72,60,45,0.2)] backdrop:bg-stone-900/40"
+    >
+      <div className="p-6 sm:p-7">
+        <div className="flex items-start justify-between gap-4">
+          <div>
+            <span className="text-[10px] font-black uppercase tracking-widest text-[#707C65]">
+              BREAKDOWN
+            </span>
+            <h2 id="punch-log-dialog-title" className="text-xl font-black text-stone-900">
+              Punch logs
+            </h2>
+            <p className="mt-0.5 text-xs text-stone-500">{details.day}, {details.date}</p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close punch logs"
+            className="flex h-8 w-8 items-center justify-center rounded-full text-stone-400 hover:bg-[#EFE9DF] hover:text-stone-800 transition"
+          >
+            ✕
+          </button>
+        </div>
+
+        {details.logs.length > 0 ? (
+          <div className="mt-5 max-h-72 space-y-2 overflow-y-auto rounded-2xl border border-[#ECE3D3] bg-white p-4">
+            {details.logs.map((log, index) => (
+              <div key={`${details.date}-${log}-${index}`} className="rounded-xl border border-[#ECE3D3] bg-[#FCFAF7] px-3.5 py-2.5 text-sm font-bold tabular-nums text-stone-800">
+                {log}
+              </div>
+            ))}
+          </div>
+        ) : (
+          <p className="mt-5 rounded-2xl border border-[#ECE3D3] bg-white px-4 py-6 text-center text-sm font-semibold text-stone-500">
+            No punch records available.
+          </p>
+        )}
+
+        <div className="mt-6 text-right">
+          <button
+            type="button"
+            onClick={onClose}
+            className="rounded-xl bg-[#C87961] px-5 py-2.5 text-xs font-bold uppercase tracking-wider text-white shadow-sm transition hover:bg-[#B86A54] active:scale-95"
+          >
+            Close
+          </button>
+        </div>
+      </div>
+    </dialog>
+  );
+}
+
 /* ------------------------------------------------------------------ */
 /*  Main Employee Attendance Page Component                            */
 /* ------------------------------------------------------------------ */
@@ -246,8 +321,8 @@ export default function EmployeeAttendancePage() {
   const [filterStatus, setFilterStatus] = useState<string>('All Status');
   const [selectedDate, setSelectedDate] = useState('');
   const selectedMonth = selectedDate.slice(0, 7);
-  const [expandedLog, setExpandedLog] = useState<string | null>(null);
   const [durationDetails, setDurationDetails] = useState<DurationDetails | null>(null);
+  const [punchLogDetails, setPunchLogDetails] = useState<PunchLogDetails | null>(null);
 
   const filterPills = ['All Status', 'Present', 'Late', 'Half Day', 'Needs Action'];
 
@@ -398,6 +473,8 @@ export default function EmployeeAttendancePage() {
           <div className="flex flex-wrap items-center gap-3">
             <Link
               href={`/requests/apply-regularization${selectedDate ? `?date=${encodeURIComponent(selectedDate)}` : ''}`}
+              target="_blank"
+              rel="noopener noreferrer"
               className="flex items-center gap-2 rounded-2xl border border-[#D9E2D2] bg-[#F6F8F3] px-5 py-3 text-sm font-bold text-[#46513F] shadow-xs transition hover:border-[#5D6953] hover:bg-[#EAF0E6] active:scale-95"
             >
               <svg className="h-4 w-4 text-[#707C65]" fill="none" stroke="currentColor" strokeWidth="2.2" viewBox="0 0 24 24" aria-hidden="true">
@@ -702,6 +779,8 @@ export default function EmployeeAttendancePage() {
                     {row.missingPunchType && (
                       <Link
                         href={`/requests/apply-regularization?date=${encodeURIComponent(row.dateKey)}&type=${row.missingPunchType}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
                         aria-label={`Apply regularization for ${row.date}`}
                         className={`mt-1 inline-block ${actionBtn}`}
                       >
@@ -737,20 +816,22 @@ export default function EmployeeAttendancePage() {
                   <div className="mt-3">
                     <p className="text-xs font-black uppercase tracking-wider text-[#5D6953]">Punch log</p>
                     {row.punchLogs.length > 0 ? (
-                      <div className="mt-1 space-y-1 text-sm tabular-nums text-stone-700">
-                        {(expandedLog === String(row.sNo)
-                          ? row.punchLogs
-                          : row.punchLogs.slice(0, 2)
-                        ).map((log) => <p key={`${row.sNo}-${log}`}>{log}</p>)}
-                        {row.punchLogs.length > 2 && (
-                          <button
-                            type="button"
-                            onClick={() => setExpandedLog(expandedLog === String(row.sNo) ? null : String(row.sNo))}
-                            className="font-bold text-[#5D6953] hover:underline"
-                          >
-                            {expandedLog === String(row.sNo) ? 'Show less' : `Show ${row.punchLogs.length - 2} more`}
-                          </button>
-                        )}
+                      <div className="mt-2 flex items-center justify-between rounded-xl border border-[#E5DDCE] bg-white px-3.5 py-2.5">
+                        <span className="text-sm font-bold text-stone-700 tabular-nums">
+                          {row.punchLogs.length} punches
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setPunchLogDetails({ date: row.date, day: row.day, logs: row.punchLogs })}
+                          aria-label={`View punch logs for ${row.day}, ${row.date}`}
+                          title="View punch logs"
+                          className="inline-flex h-9 w-9 items-center justify-center rounded-full text-[#5D6953] transition hover:bg-[#EAF0E6] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5D6953]"
+                        >
+                          <svg className="h-5 w-5 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24" aria-hidden="true">
+                            <path strokeLinecap="round" strokeLinejoin="round" d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6Z" />
+                            <circle cx="12" cy="12" r="2.5" />
+                          </svg>
+                        </button>
                       </div>
                     ) : (
                       <p className="mt-1 text-sm text-stone-500">No punch records</p>
@@ -768,12 +849,16 @@ export default function EmployeeAttendancePage() {
                       <div className="flex flex-wrap gap-1.5">
                         <Link
                           href={`/requests/apply-leave?date=${encodeURIComponent(row.dateKey)}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
                           className={actionBtn}
                         >
                           Apply Leave
                         </Link>
                         <Link
                           href={`/requests/apply-permission?date=${encodeURIComponent(row.dateKey)}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
                           className={actionBtn}
                         >
                           Apply Permission
@@ -881,6 +966,8 @@ export default function EmployeeAttendancePage() {
                           <Link
                             href={`/requests/apply-regularization?date=${encodeURIComponent(row.dateKey)}&type=${row.missingPunchType}`}
                             onClick={(event) => event.stopPropagation()}
+                            target="_blank"
+                            rel="noopener noreferrer"
                             aria-label={`Apply regularization for ${row.date}`}
                             className={`mt-2 inline-block ${actionBtn}`}
                           >
@@ -892,30 +979,25 @@ export default function EmployeeAttendancePage() {
                       {/* Punch Log */}
                       <td className={`${cell} text-sm tabular-nums`}>
                         {row.punchLogs.length > 0 ? (
-                          <div className="space-y-0.5">
-                            {(expandedLog === String(row.sNo)
-                              ? row.punchLogs
-                              : row.punchLogs.slice(0, 2)
-                            ).map((log, index) => (
-                              <p
-                                key={`${row.sNo}-${log}`}
-                                className={`whitespace-nowrap ${index === 0 ? 'font-bold text-stone-800' : 'text-stone-500'}`}
-                              >
-                                {log}
-                              </p>
-                            ))}
-                            {row.punchLogs.length > 2 && (
-                              <button
-                                type="button"
-                                onClick={(event) => {
-                                  event.stopPropagation();
-                                  setExpandedLog(expandedLog === String(row.sNo) ? null : String(row.sNo));
-                                }}
-                                className="mt-1 block text-xs font-bold text-[#46513F] hover:underline"
-                              >
-                                {expandedLog === String(row.sNo) ? 'Hide' : 'Show more'}
-                              </button>
-                            )}
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-sm font-bold text-stone-700">
+                              {row.punchLogs.length} punches
+                            </span>
+                            <button
+                              type="button"
+                              onClick={(event) => {
+                                event.stopPropagation();
+                                setPunchLogDetails({ date: row.date, day: row.day, logs: row.punchLogs });
+                              }}
+                              aria-label={`View punch logs for ${row.day}, ${row.date}`}
+                              title="View punch logs"
+                              className="inline-flex h-9 w-9 items-center justify-center rounded-full text-[#5D6953] transition hover:bg-[#EAF0E6] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5D6953]"
+                            >
+                              <svg className="h-5 w-5 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24" aria-hidden="true">
+                                <path strokeLinecap="round" strokeLinejoin="round" d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6Z" />
+                                <circle cx="12" cy="12" r="2.5" />
+                              </svg>
+                            </button>
                           </div>
                         ) : (
                           <span className="text-stone-400">-</span>
@@ -966,6 +1048,8 @@ export default function EmployeeAttendancePage() {
                               <Link
                                 href={`/requests/apply-leave?date=${encodeURIComponent(row.dateKey)}`}
                                 onClick={(event) => event.stopPropagation()}
+                                target="_blank"
+                                rel="noopener noreferrer"
                                 className={actionBtn}
                               >
                                 Leave
@@ -973,6 +1057,8 @@ export default function EmployeeAttendancePage() {
                               <Link
                                 href={`/requests/apply-permission?date=${encodeURIComponent(row.dateKey)}`}
                                 onClick={(event) => event.stopPropagation()}
+                                target="_blank"
+                                rel="noopener noreferrer"
                                 className={actionBtn}
                               >
                                 Perm
@@ -1008,6 +1094,9 @@ export default function EmployeeAttendancePage() {
       {/* Duration Dialog Breakdown Modal */}
       {durationDetails && (
         <DurationDialog details={durationDetails} onClose={() => setDurationDetails(null)} />
+      )}
+      {punchLogDetails && (
+        <PunchLogDialog details={punchLogDetails} onClose={() => setPunchLogDetails(null)} />
       )}
 
       {/* Apply Leave / Permission Modal */}
@@ -1054,6 +1143,8 @@ export default function EmployeeAttendancePage() {
                 <Link
                   key={option.href}
                   href={option.href}
+                  target="_blank"
+                  rel="noopener noreferrer"
                   onClick={() => {
                     setApplyModalOpen(false);
                   }}

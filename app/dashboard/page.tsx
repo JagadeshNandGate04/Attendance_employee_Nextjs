@@ -1,9 +1,9 @@
 'use client';
 
-import React, { useState, useEffect, useRef, useCallback, useSyncExternalStore } from 'react';
+import React, { useState, useEffect, useRef, useCallback, useMemo, useSyncExternalStore } from 'react';
 import { useAppDispatch, useAppSelector } from '../store/hooks';
 import { fetchMyBirthdays, fetchMyDashboard } from '../store/dashboard/dashboardSlice';
-import { isActiveAnnouncementNotification } from '../store/notifications/notificationSlice';
+import { fetchMyNotifications, isActiveAnnouncementNotification, markNotificationAsRead } from '../store/notifications/notificationSlice';
 import TopNav from '../components/topNavBar';
 import BirthdayCalendar from '../components/BirthdayCalendar';
 
@@ -608,6 +608,7 @@ export default function MindfulDailyDashboard() {
   const [currentTime, setCurrentTime] = useState('02:26 AM');
   const [todayLabel, setTodayLabel] = useState('');
   const [greeting, setGreeting] = useState('Good morning');
+  const [dismissedBirthdayModalKey, setDismissedBirthdayModalKey] = useState<string | null>(null);
   const dispatch = useAppDispatch();
   const token = useAppSelector((state) => state.auth.token);
   const {
@@ -621,6 +622,7 @@ export default function MindfulDailyDashboard() {
   const notificationsLoading = useAppSelector((state) => state.notifications.loading);
   const notificationsError = useAppSelector((state) => state.notifications.error);
   const notificationsPagination = useAppSelector((state) => state.notifications.pagination);
+  const markingReadIds = useAppSelector((state) => state.notifications.markingReadIds);
   const announcement = useAppSelector((state) =>
     state.notifications.notifications
       .filter((notification) => isActiveAnnouncementNotification(notification))
@@ -629,6 +631,48 @@ export default function MindfulDailyDashboard() {
           new Date(right.created_at).getTime() - new Date(left.created_at).getTime()
       )[0]
   );
+  const birthdayWishNotification = useAppSelector((state) =>
+    state.notifications.notifications
+      .filter((notification) => notification.type.trim().toUpperCase() === 'BIRTHDAY_WISH' && !notification.is_read)
+      .sort(
+        (left, right) =>
+          new Date(right.created_at).getTime() - new Date(left.created_at).getTime()
+      )[0]
+  );
+  const blockingAnnouncementPopup = useAppSelector((state) =>
+    state.notifications.notifications
+      .filter(
+        (notification) =>
+          !notification.is_read
+          && (isActiveAnnouncementNotification(notification) || notification.type.trim().toUpperCase() === 'WORKDAY_SWAP')
+      )
+      .sort(
+        (left, right) =>
+          new Date(right.created_at).getTime() - new Date(left.created_at).getTime()
+      )[0]
+  );
+  const isBirthdayWishClosing = birthdayWishNotification
+    ? markingReadIds.includes(birthdayWishNotification.id)
+    : false;
+  const isEmployeeBirthdayToday = useMemo(() => {
+    const birthdayEntries = birthdays?.birthdays ?? [];
+    const employee = dashboard?.employee;
+    if (!employee || birthdayEntries.length === 0) return false;
+    const now = new Date();
+    const month = now.getMonth() + 1;
+    const day = now.getDate();
+    const employeeName = employee.name.trim().toLowerCase();
+    const employeeCode = employee.emp_code.trim().toLowerCase();
+    const employeeId = employee.id.trim();
+    return birthdayEntries.some((entry) => {
+      if (entry.month !== month || entry.day !== day) return false;
+      return (
+        entry.id === employeeId
+        || entry.emp_code.trim().toLowerCase() === employeeCode
+        || entry.name.trim().toLowerCase() === employeeName
+      );
+    });
+  }, [birthdays?.birthdays, dashboard?.employee]);
 
   useEffect(() => {
     const updateTime = () => {
@@ -647,11 +691,81 @@ export default function MindfulDailyDashboard() {
     if (token) {
       void dispatch(fetchMyDashboard());
       void dispatch(fetchMyBirthdays());
+      void dispatch(fetchMyNotifications());
     }
   }, [dispatch, token]);
 
+  const fallbackBirthdayModalKey = isEmployeeBirthdayToday && dashboard?.employee
+    ? `birthday-${new Date().toISOString().slice(0, 10)}-${dashboard.employee.id}`
+    : null;
+  const activeBirthdayModalKey = birthdayWishNotification?.id ?? fallbackBirthdayModalKey;
+  const showBirthdayWishModal = Boolean(
+    isHydrated
+    && token
+    && activeBirthdayModalKey
+    && dismissedBirthdayModalKey !== activeBirthdayModalKey
+    && !blockingAnnouncementPopup
+  );
+
+  const closeBirthdayWishModal = useCallback(() => {
+    if (!activeBirthdayModalKey) return;
+    setDismissedBirthdayModalKey(activeBirthdayModalKey);
+    if (birthdayWishNotification) {
+      void dispatch(markNotificationAsRead(birthdayWishNotification.id));
+    }
+  }, [activeBirthdayModalKey, birthdayWishNotification, dispatch]);
+
   return (
     <div className="relative min-h-screen w-full overflow-x-hidden bg-[#FBF7F0] font-sans text-stone-800 antialiased selection:bg-[#707C65] selection:text-white p-3 sm:p-5 md:p-7 lg:p-9">
+      {showBirthdayWishModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-stone-900/50 p-4 backdrop-blur-xs" role="dialog" aria-modal="true" aria-labelledby="birthday-wish-title" aria-describedby="birthday-wish-message">
+          <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
+            <span className="absolute left-[8%] top-[12%] text-4xl opacity-80 animate-pulse">🎈</span>
+            <span className="absolute left-[18%] top-[30%] text-3xl opacity-70">🎉</span>
+            <span className="absolute left-[10%] bottom-[18%] text-4xl opacity-80 animate-pulse">🎈</span>
+            <span className="absolute left-[24%] bottom-[30%] text-3xl opacity-75">🎊</span>
+
+            <span className="absolute right-[9%] top-[14%] text-4xl opacity-80 animate-pulse">🎈</span>
+            <span className="absolute right-[20%] top-[28%] text-3xl opacity-75">🎊</span>
+            <span className="absolute right-[11%] bottom-[20%] text-4xl opacity-80 animate-pulse">🎈</span>
+            <span className="absolute right-[24%] bottom-[32%] text-3xl opacity-75">🎉</span>
+
+            <span className="absolute left-1/2 top-[8%] -translate-x-1/2 text-2xl opacity-70">✨</span>
+            <span className="absolute left-1/2 bottom-[10%] -translate-x-1/2 text-2xl opacity-70">✨</span>
+          </div>
+
+          <div className="relative w-full max-w-lg overflow-hidden rounded-[28px] border border-[#F3D7CB] bg-[#FFF9F4] p-6 shadow-[0_24px_64px_rgba(72,60,45,0.25)] sm:p-7">
+            <div aria-hidden="true" className="pointer-events-none absolute inset-0 opacity-80">
+              <span className="absolute left-6 top-4 text-2xl sm:text-3xl">🎉</span>
+              <span className="absolute right-6 top-5 text-2xl sm:text-3xl">🎊</span>
+              <span className="absolute left-12 top-16 text-lg">✨</span>
+              <span className="absolute right-12 top-16 text-lg">✨</span>
+              <span className="absolute left-7 bottom-7 text-2xl sm:text-3xl">🪅</span>
+              <span className="absolute right-7 bottom-7 text-2xl sm:text-3xl">🎁</span>
+            </div>
+
+            <div className="relative z-10 text-center">
+              <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-[#FAEEE5] text-3xl shadow-sm">🎂</div>
+              <h2 id="birthday-wish-title" className="text-2xl font-black text-[#B24832] sm:text-3xl">
+                {birthdayWishNotification?.title || 'Happy Birthday!'}
+              </h2>
+              <p id="birthday-wish-message" className="mx-auto mt-3 max-w-md text-sm font-medium leading-relaxed text-stone-700 sm:text-base">
+                {birthdayWishNotification?.message || `Happy Birthday, ${dashboard?.employee.name || 'Employee'}! Wishing you a wonderful day.`}
+              </p>
+
+              <button
+                type="button"
+                onClick={closeBirthdayWishModal}
+                disabled={isBirthdayWishClosing}
+                className="mt-6 inline-flex h-11 items-center justify-center rounded-xl bg-[#C87961] px-6 text-sm font-bold tracking-wide text-white shadow-sm transition hover:bg-[#B86A54] disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {isBirthdayWishClosing ? 'Closing…' : 'Close modal'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* BACKGROUND ARTWORK */}
       <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-0 overflow-hidden select-none">
         <svg className="h-full w-full object-cover opacity-90" viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid slice" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -729,7 +843,7 @@ export default function MindfulDailyDashboard() {
 
         {/* MOOD + SHIFT TRACKER */}
         <section className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-          <div className="flex flex-col justify-between rounded-[28px] border border-[#EBE4D6] bg-white p-6 shadow-sm transition-all hover:shadow-[0_12px_32px_rgba(72,60,45,0.05)] lg:col-span-7">
+          <div className="flex flex-col justify-between rounded-[28px] border border-[#EBE4D6] bg-white p-6 shadow-sm transition-all hover:shadow-[0_12px_32px_rgba(72,60,45,0.05)] lg:order-2 lg:col-span-5">
             <div className="flex items-center justify-between border-b border-[#F7F3EB] pb-3">
               <div className="flex items-center gap-2">
                 <span className="h-2 w-2 rounded-full bg-[#C85D44]" />
@@ -743,25 +857,22 @@ export default function MindfulDailyDashboard() {
 
             <div className="my-6 flex flex-col items-center text-center">
               <span className="text-sm font-black tracking-wider text-stone-500 uppercase">HOW IS YOUR DAY GOING?</span>
-              <div className="mt-4 flex items-center justify-center gap-3 sm:gap-4">
-                {MOODS.map((item, index) => {
-                  const isSelected = selectedMood === index;
-                  return (
+              {selectedMood === null && (
+                <div className="mt-4 flex items-center justify-center gap-3 sm:gap-4">
+                  {MOODS.map((item, index) => (
                     <button
                       key={index}
                       type="button"
                       aria-label={item.label}
-                      aria-pressed={isSelected}
+                      aria-pressed={false}
                       onClick={() => setSelectedMood(index)}
-                      className={`flex h-12 w-12 sm:h-14 sm:w-14 items-center justify-center rounded-2xl text-2xl sm:text-3xl transition-all duration-200 ${
-                        isSelected ? 'scale-115 bg-[#FAF6EE] ring-2 ring-[#DDB892] shadow-sm' : 'hover:scale-110 hover:bg-stone-50 opacity-80 hover:opacity-100'
-                      }`}
+                      className="flex h-12 w-12 sm:h-14 sm:w-14 items-center justify-center rounded-2xl text-2xl sm:text-3xl transition-all duration-200 hover:scale-110 hover:bg-stone-50 opacity-80 hover:opacity-100"
                     >
                       {item.emoji}
                     </button>
-                  );
-                })}
-              </div>
+                  ))}
+                </div>
+              )}
               <p className="mt-5 max-w-md text-sm sm:text-base italic text-stone-500 leading-relaxed min-h-[40px] flex items-center justify-center">
                 {selectedMood !== null ? MOODS[selectedMood].quote : 'Select your current energy to reveal today’s curated inspirational quote.'}
               </p>
@@ -776,7 +887,7 @@ export default function MindfulDailyDashboard() {
             </div>
           </div>
 
-          <div className="flex flex-col justify-between rounded-[28px] bg-[#333B2E] p-6 text-white shadow-lg lg:col-span-5">
+          <div className="flex flex-col justify-between rounded-[28px] bg-[#333B2E] p-6 text-white shadow-lg lg:order-1 lg:col-span-7">
             <div className="flex items-center justify-between text-sm font-bold text-[#B1BFA6]">
               <span>TODAY · {todayLabel}</span>
               <div className="flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-1 text-xs text-white">

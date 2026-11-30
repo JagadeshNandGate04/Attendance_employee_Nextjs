@@ -31,15 +31,16 @@ export interface EmployeeProfile {
 	documents: ProfileRecord[];
 	pending_requests: ProfileRequest[];
 }
-export type ProfileSection = 'addresses' | 'emergency-contacts' | 'family-members' | 'qualifications' | 'work-experiences';
-export type RequestSection = ProfileSection | 'identity-details' | 'personal-details';
+export type ProfileSection = 'addresses' | 'emergency-contacts' | 'family-members' | 'qualifications' | 'work-experiences' | 'bank-details';
+export type RequestSection = ProfileSection | 'identity-details' | 'personal-details' | 'bank-details';
 export interface SectionData {
 	addresses?: ProfileRecord[];
 	contacts?: ProfileRecord[];
 	family_members?: ProfileRecord[];
 	qualifications?: ProfileRecord[];
 	experiences?: ProfileRecord[];
-	pending_requests: ProfileRequest[];
+	bank_details?: ProfileRecord | null;
+	pending_requests?: ProfileRequest[];
 }
 export type RequestPayload = Record<string, string | number | boolean | null>;
 export interface AdminFilters {

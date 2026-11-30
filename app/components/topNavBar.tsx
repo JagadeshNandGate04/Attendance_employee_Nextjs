@@ -165,10 +165,11 @@ function getNavShape(activeCenter: number) {
 export default function TopNav({
   active,
   onChange,
-  user = DEFAULT_USER,
+  user,
 }: TopNavProps) {
   const pathname = usePathname() || '/dashboard';
   const dispatch = useAppDispatch();
+  const authUser = useAppSelector((state) => state.auth.user);
   const {
     notifications,
     unreadCount,
@@ -189,6 +190,23 @@ export default function TopNav({
   const menuRef = useRef<HTMLDivElement>(null);
   const notificationsRef = useRef<HTMLDivElement>(null);
   const visibleUnreadCount = isHydrated ? unreadCount : 0;
+  const resolvedUser = useMemo(() => {
+    if (user) return user;
+    if (!authUser) return DEFAULT_USER;
+    const initials = authUser.name
+      .split(/\s+/)
+      .map((part) => part[0] ?? '')
+      .join('')
+      .slice(0, 2)
+      .toUpperCase();
+    return {
+      name: authUser.name || DEFAULT_USER.name,
+      initials: initials || DEFAULT_USER.initials,
+      empId: authUser.emp_code ? `#${authUser.emp_code}` : DEFAULT_USER.empId,
+      role: authUser.designation || authUser.role || DEFAULT_USER.role,
+      email: authUser.email || DEFAULT_USER.email,
+    };
+  }, [authUser, user]);
 
   const handleLogout = async () => {
     try {
@@ -624,12 +642,12 @@ export default function TopNav({
               "
             >
               <div className="flex h-11 w-11 items-center justify-center rounded-full bg-[#FAEEE5] text-base font-black text-[#C85D44]">
-                {user.initials}
+                {resolvedUser.initials}
               </div>
 
               <div className="hidden flex-col text-left sm:flex">
-                <span className="text-base font-bold leading-tight text-stone-900">{user.name}</span>
-                <span className="text-sm leading-tight text-stone-500">{user.role}</span>
+                <span className="text-base font-bold leading-tight text-stone-900">{resolvedUser.name}</span>
+                <span className="text-sm leading-tight text-stone-500">{resolvedUser.role}</span>
               </div>
 
               <svg
@@ -646,8 +664,8 @@ export default function TopNav({
             {menuOpen && (
               <div className="absolute right-0 z-50 mt-2 w-72 origin-top-right overflow-hidden rounded-3xl border border-[#E5DDCE] bg-[#FCFAF7] shadow-[0_24px_50px_rgba(50,56,44,0.18)]">
                 <div className="border-b border-[#E5DDCE] bg-gradient-to-r from-[#F7F3EB] to-[#F2EEE5] px-5 py-4">
-                  <p className="text-lg font-black text-stone-900">{user.name}</p>
-                  <p className="mt-0.5 text-sm font-semibold text-[#707C65]">{user.empId} · {user.role}</p>
+                  <p className="text-lg font-black text-stone-900">{resolvedUser.name}</p>
+                  <p className="mt-0.5 text-sm font-semibold text-[#707C65]">{resolvedUser.empId} · {resolvedUser.role}</p>
                 </div>
 
                 <div className="space-y-1.5 p-2.5">

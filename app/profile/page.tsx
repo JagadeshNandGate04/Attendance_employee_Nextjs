@@ -43,7 +43,7 @@ const sections: Section[] = [
     { key: 'address_line_3', label: 'Address line 3' }, { key: 'city', label: 'City' }, { key: 'district', label: 'District' },
     { key: 'state', label: 'State' }, { key: 'pincode', label: 'Postal code' }, { key: 'country', label: 'Country' },
   ] },
-  { id: 'emergency', title: 'Emergency contacts', description: 'People to contact in an emergency.', icon: ContactRound, api: 'emergency-contacts', request: 'emergency-contacts', repeatable: true, fields: [
+  { id: 'emergency', title: 'Emergency contacts', description: 'People to contact in an emergency.', icon: ContactRound, api: 'emergency-contacts', request: 'emergency-contacts', repeatable: true, allowUpdate: true, allowDelete: true, fields: [
     { key: 'contact_name', label: 'Contact name' }, { key: 'relation', label: 'Relationship' },
     { key: 'mobile_no', label: 'Mobile number', type: 'tel' }, { key: 'alternate_mobile_no', label: 'Alternate mobile number', type: 'tel' },
     { key: 'address', label: 'Address', wide: true }, { key: 'is_primary', label: 'Primary contact', options: ['Yes', 'No'] },
@@ -63,7 +63,7 @@ const sections: Section[] = [
     { key: 'aadhaar_number', label: 'Aadhaar number' }, { key: 'pan_number', label: 'PAN number' },
     { key: 'voter_id_number', label: 'Voter ID number' }, { key: 'driving_license_number', label: 'Driving licence number' },
   ] },
-  { id: 'bank', title: 'Bank details', description: 'Your account information for payroll.', icon: CreditCard, fields: [
+  { id: 'bank', title: 'Bank details', description: 'Your account information for payroll.', icon: CreditCard, api: 'bank-details', request: 'bank-details', allowUpdate: true, allowDelete: true, fields: [
     { key: 'bank_name', label: 'Bank name' }, { key: 'branch_name', label: 'Branch name' },
     { key: 'account_holder_name', label: 'Account holder name' }, { key: 'account_number', label: 'Account number' }, { key: 'ifsc_code', label: 'IFSC code' },
   ] },
@@ -106,7 +106,7 @@ function valuesMatch(left: ProfileRecord[string] | undefined, right: ProfileReco
 function getRecords(section: Section, data: EmployeeProfile, sectionData?: SectionData): ProfileRecord[] {
   if (section.id === 'personal' || section.id === 'contact' || section.id === 'employment') return [{ ...data.profile, ...data.employee }];
   if (section.id === 'identity') return data.identity_details ? [data.identity_details] : [];
-  if (section.id === 'bank') return data.bank_details ? [data.bank_details] : [];
+  if (section.id === 'bank') return sectionData?.bank_details ? [sectionData.bank_details] : (data.bank_details ? [data.bank_details] : []);
   if (section.id === 'addresses') return sectionData?.addresses ?? data.addresses ?? [];
   if (section.id === 'emergency') return sectionData?.contacts ?? data.emergency_contacts ?? [];
   if (section.id === 'family') return sectionData?.family_members ?? data.family_members ?? [];
@@ -172,6 +172,13 @@ export default function ProfilePage() {
   const [notice, setNotice] = useState('');
   const [formError, setFormError] = useState('');
   const [personalTab, setPersonalTab] = useState<'details' | 'pending'>('details');
+  const [addressesTab, setAddressesTab] = useState<'details' | 'pending'>('details');
+  const [emergencyTab, setEmergencyTab] = useState<'details' | 'pending'>('details');
+  const [familyTab, setFamilyTab] = useState<'details' | 'pending'>('details');
+  const [educationTab, setEducationTab] = useState<'details' | 'pending'>('details');
+  const [experienceTab, setExperienceTab] = useState<'details' | 'pending'>('details');
+  const [identityTab, setIdentityTab] = useState<'details' | 'pending'>('details');
+  const [bankTab, setBankTab] = useState<'details' | 'pending'>('details');
   const fileRef = useRef<HTMLInputElement>(null);
   
   const active = sections.find((section) => section.id === activeId) ?? sections[0];
@@ -187,8 +194,25 @@ export default function ProfilePage() {
   useEffect(() => { if (data && active.api) void dispatch(fetchProfileSection(active.api)); }, [dispatch, active.api, data]);
 
   const records = data ? getRecords(active, data, selectedData) : [];
-  const pendingSection = active.id === 'personal' ? 'PERSONAL' : active.id === 'identity' ? 'IDENTITY' : '';
-  const pending = active.api ? selectedData?.pending_requests ?? [] : (data?.pending_requests ?? []).filter((item) => item.section === pendingSection && pendingSection !== '');
+  const pendingSectionsByActiveId: Record<string, string[]> = {
+    personal: ['PERSONAL'],
+    addresses: ['ADDRESS', 'ADDRESSES'],
+    identity: ['IDENTITY'],
+    bank: ['BANK', 'BANK_DETAILS'],
+  };
+  const pendingSections = pendingSectionsByActiveId[active.id] ?? [];
+  const globalPendingById = new Map((data?.pending_requests ?? []).map((item) => [item.id, item]));
+  const pendingRaw = active.api
+    ? ((selectedData?.pending_requests && selectedData.pending_requests.length > 0)
+      ? selectedData.pending_requests
+      : (data?.pending_requests ?? []).filter((item) => pendingSections.includes(item.section ?? '')))
+    : (data?.pending_requests ?? []).filter((item) => pendingSections.includes(item.section ?? ''));
+  const pending = pendingRaw.map((item) => {
+    const detailed = globalPendingById.get(item.id);
+    if (!detailed) return item;
+    const hasDetailedChanges = (detailed.requested_data && Object.keys(detailed.requested_data).length > 0) || detailed.existing_data;
+    return hasDetailedChanges ? { ...item, ...detailed } : item;
+  });
   const editFields = active.id === 'personal' ? active.fields.filter((field) => personalEditableFields.has(field.key)) : active.fields;
   const displayName = displayValue(data?.employee?.name) || 'Your profile';
 
@@ -235,6 +259,36 @@ export default function ProfilePage() {
       if (personal) {
         setPersonalTab('pending');
         if (!result.request) await dispatch(fetchEmployeeProfile());
+      }
+      else if (active.id === 'addresses') {
+        setAddressesTab('pending');
+        if (active.api) await dispatch(fetchProfileSection(active.api));
+      }
+      else if (active.id === 'emergency') {
+        setEmergencyTab('pending');
+        if (active.api) await dispatch(fetchProfileSection(active.api));
+      }
+      else if (active.id === 'family') {
+        setFamilyTab('pending');
+        if (active.api) await dispatch(fetchProfileSection(active.api));
+      }
+      else if (active.id === 'education') {
+        setEducationTab('pending');
+        if (active.api) await dispatch(fetchProfileSection(active.api));
+      }
+      else if (active.id === 'experience') {
+        setExperienceTab('pending');
+        if (active.api) await dispatch(fetchProfileSection(active.api));
+      }
+      else if (active.id === 'identity') {
+        setIdentityTab('pending');
+        if (active.api) await dispatch(fetchProfileSection(active.api));
+        else await dispatch(fetchEmployeeProfile());
+      }
+      else if (active.id === 'bank') {
+        setBankTab('pending');
+        if (active.api) await dispatch(fetchProfileSection(active.api));
+        else await dispatch(fetchEmployeeProfile());
       }
       else if (active.api) await dispatch(fetchProfileSection(active.api));
       else await dispatch(fetchEmployeeProfile());
@@ -385,7 +439,7 @@ export default function ProfilePage() {
                         key={section.id}
                         type="button"
                         disabled={editing || submitting}
-                        onClick={() => { setActiveId(section.id); setPersonalTab('details'); setNotice(''); setFormError(''); }}
+                        onClick={() => { setActiveId(section.id); setPersonalTab('details'); setAddressesTab('details'); setEmergencyTab('details'); setFamilyTab('details'); setEducationTab('details'); setExperienceTab('details'); setIdentityTab('details'); setBankTab('details'); setNotice(''); setFormError(''); }}
                         aria-current={selected ? 'true' : undefined}
                         className={`flex shrink-0 items-center gap-3 rounded-xl border px-3 py-2.5 text-left text-sm font-bold transition-all duration-200 disabled:cursor-not-allowed disabled:opacity-50 lg:w-full ${focusRing} ${
                           selected
@@ -442,6 +496,48 @@ export default function ProfilePage() {
                     <button type="button" aria-pressed={personalTab === 'pending'} onClick={() => setPersonalTab('pending')} className={`rounded-lg px-3 py-2 text-sm font-bold ${personalTab === 'pending' ? 'bg-[#FDF8F0] text-[#815526]' : 'text-stone-600 hover:bg-[#F6F8F3]'} ${focusRing}`}>Pending requests ({pending.length})</button>
                   </div>
                 )}
+                {active.id === 'addresses' && !editing && (
+                  <div className="flex flex-wrap gap-2 border-b border-[#EDD7BE] bg-white px-5 py-3 sm:px-7">
+                    <button type="button" aria-pressed={addressesTab === 'details'} onClick={() => setAddressesTab('details')} className={`rounded-lg px-3 py-2 text-sm font-bold ${addressesTab === 'details' ? 'bg-[#FDF8F0] text-[#815526]' : 'text-stone-600 hover:bg-[#F6F8F3]'} ${focusRing}`}>Details</button>
+                    <button type="button" aria-pressed={addressesTab === 'pending'} onClick={() => setAddressesTab('pending')} className={`rounded-lg px-3 py-2 text-sm font-bold ${addressesTab === 'pending' ? 'bg-[#FDF8F0] text-[#815526]' : 'text-stone-600 hover:bg-[#F6F8F3]'} ${focusRing}`}>Pending requests ({pending.length})</button>
+                  </div>
+                )}
+                {active.id === 'emergency' && !editing && (
+                  <div className="flex flex-wrap gap-2 border-b border-[#EDD7BE] bg-white px-5 py-3 sm:px-7">
+                    <button type="button" aria-pressed={emergencyTab === 'details'} onClick={() => setEmergencyTab('details')} className={`rounded-lg px-3 py-2 text-sm font-bold ${emergencyTab === 'details' ? 'bg-[#FDF8F0] text-[#815526]' : 'text-stone-600 hover:bg-[#F6F8F3]'} ${focusRing}`}>Details</button>
+                    <button type="button" aria-pressed={emergencyTab === 'pending'} onClick={() => setEmergencyTab('pending')} className={`rounded-lg px-3 py-2 text-sm font-bold ${emergencyTab === 'pending' ? 'bg-[#FDF8F0] text-[#815526]' : 'text-stone-600 hover:bg-[#F6F8F3]'} ${focusRing}`}>Pending requests ({pending.length})</button>
+                  </div>
+                )}
+                {active.id === 'family' && !editing && (
+                  <div className="flex flex-wrap gap-2 border-b border-[#EDD7BE] bg-white px-5 py-3 sm:px-7">
+                    <button type="button" aria-pressed={familyTab === 'details'} onClick={() => setFamilyTab('details')} className={`rounded-lg px-3 py-2 text-sm font-bold ${familyTab === 'details' ? 'bg-[#FDF8F0] text-[#815526]' : 'text-stone-600 hover:bg-[#F6F8F3]'} ${focusRing}`}>Details</button>
+                    <button type="button" aria-pressed={familyTab === 'pending'} onClick={() => setFamilyTab('pending')} className={`rounded-lg px-3 py-2 text-sm font-bold ${familyTab === 'pending' ? 'bg-[#FDF8F0] text-[#815526]' : 'text-stone-600 hover:bg-[#F6F8F3]'} ${focusRing}`}>Pending requests ({pending.length})</button>
+                  </div>
+                )}
+                {active.id === 'education' && !editing && (
+                  <div className="flex flex-wrap gap-2 border-b border-[#EDD7BE] bg-white px-5 py-3 sm:px-7">
+                    <button type="button" aria-pressed={educationTab === 'details'} onClick={() => setEducationTab('details')} className={`rounded-lg px-3 py-2 text-sm font-bold ${educationTab === 'details' ? 'bg-[#FDF8F0] text-[#815526]' : 'text-stone-600 hover:bg-[#F6F8F3]'} ${focusRing}`}>Details</button>
+                    <button type="button" aria-pressed={educationTab === 'pending'} onClick={() => setEducationTab('pending')} className={`rounded-lg px-3 py-2 text-sm font-bold ${educationTab === 'pending' ? 'bg-[#FDF8F0] text-[#815526]' : 'text-stone-600 hover:bg-[#F6F8F3]'} ${focusRing}`}>Pending requests ({pending.length})</button>
+                  </div>
+                )}
+                {active.id === 'experience' && !editing && (
+                  <div className="flex flex-wrap gap-2 border-b border-[#EDD7BE] bg-white px-5 py-3 sm:px-7">
+                    <button type="button" aria-pressed={experienceTab === 'details'} onClick={() => setExperienceTab('details')} className={`rounded-lg px-3 py-2 text-sm font-bold ${experienceTab === 'details' ? 'bg-[#FDF8F0] text-[#815526]' : 'text-stone-600 hover:bg-[#F6F8F3]'} ${focusRing}`}>Details</button>
+                    <button type="button" aria-pressed={experienceTab === 'pending'} onClick={() => setExperienceTab('pending')} className={`rounded-lg px-3 py-2 text-sm font-bold ${experienceTab === 'pending' ? 'bg-[#FDF8F0] text-[#815526]' : 'text-stone-600 hover:bg-[#F6F8F3]'} ${focusRing}`}>Pending requests ({pending.length})</button>
+                  </div>
+                )}
+                {active.id === 'identity' && !editing && (
+                  <div className="flex flex-wrap gap-2 border-b border-[#EDD7BE] bg-white px-5 py-3 sm:px-7">
+                    <button type="button" aria-pressed={identityTab === 'details'} onClick={() => setIdentityTab('details')} className={`rounded-lg px-3 py-2 text-sm font-bold ${identityTab === 'details' ? 'bg-[#FDF8F0] text-[#815526]' : 'text-stone-600 hover:bg-[#F6F8F3]'} ${focusRing}`}>Details</button>
+                    <button type="button" aria-pressed={identityTab === 'pending'} onClick={() => setIdentityTab('pending')} className={`rounded-lg px-3 py-2 text-sm font-bold ${identityTab === 'pending' ? 'bg-[#FDF8F0] text-[#815526]' : 'text-stone-600 hover:bg-[#F6F8F3]'} ${focusRing}`}>Pending requests ({pending.length})</button>
+                  </div>
+                )}
+                {active.id === 'bank' && !editing && (
+                  <div className="flex flex-wrap gap-2 border-b border-[#EDD7BE] bg-white px-5 py-3 sm:px-7">
+                    <button type="button" aria-pressed={bankTab === 'details'} onClick={() => setBankTab('details')} className={`rounded-lg px-3 py-2 text-sm font-bold ${bankTab === 'details' ? 'bg-[#FDF8F0] text-[#815526]' : 'text-stone-600 hover:bg-[#F6F8F3]'} ${focusRing}`}>Details</button>
+                    <button type="button" aria-pressed={bankTab === 'pending'} onClick={() => setBankTab('pending')} className={`rounded-lg px-3 py-2 text-sm font-bold ${bankTab === 'pending' ? 'bg-[#FDF8F0] text-[#815526]' : 'text-stone-600 hover:bg-[#F6F8F3]'} ${focusRing}`}>Pending requests ({pending.length})</button>
+                  </div>
+                )}
 
                 {/* Loading/Error States */}
                 {active.api && sectionLoading && (
@@ -491,12 +587,12 @@ export default function ProfilePage() {
                           <X size={16} /> Cancel
                         </button>
                         <button type="submit" disabled={submitting} className={`inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-[#C87961] px-5 text-sm font-bold text-white shadow-sm transition hover:bg-[#B86A54] active:scale-95 disabled:opacity-50 sm:flex-none ${focusRing}`}>
-                          <Save size={16} /> {submitting ? 'Submitting...' : active.id === 'personal' ? 'Save changes' : 'Submit request'}
+                          <Save size={16} /> {submitting ? 'Submitting...' : active.id === 'personal' || active.id === 'emergency' ? 'Save changes' : 'Submit request'}
                         </button>
                       </div>
                     </div>
                   </form>
-                ) : active.id !== 'personal' || personalTab === 'details' ? (
+                ) : (active.id === 'personal' ? personalTab === 'details' : active.id === 'addresses' ? addressesTab === 'details' : active.id === 'emergency' ? emergencyTab === 'details' : active.id === 'family' ? familyTab === 'details' : active.id === 'education' ? educationTab === 'details' : active.id === 'experience' ? experienceTab === 'details' : active.id === 'identity' ? identityTab === 'details' : active.id === 'bank' ? bankTab === 'details' : true) ? (
                   /* Data Display */
                   <div className={`px-5 py-5 sm:px-7 sm:py-7 ${theme.bg}`}>
                     {!active.request && (
@@ -555,20 +651,42 @@ export default function ProfilePage() {
                 ) : null}
 
                 {/* Pending Requests */}
-                {!editing && ((active.id === 'personal' && personalTab === 'pending') || (active.id !== 'personal' && pending.length > 0)) && (
+                {!editing && (
+                  (active.id === 'personal' && personalTab === 'pending')
+                  ||                   (active.id === 'addresses' && addressesTab === 'pending')
+                  ||                   (active.id === 'emergency' && emergencyTab === 'pending')
+                  ||                   (active.id === 'family' && familyTab === 'pending')
+                  ||                   (active.id === 'education' && educationTab === 'pending')
+                  ||                   (active.id === 'experience' && experienceTab === 'pending')
+                  ||                   (active.id === 'identity' && identityTab === 'pending')
+                  ||                   (active.id === 'bank' && bankTab === 'pending')
+                  || (active.id !== 'personal' && active.id !== 'addresses' && active.id !== 'emergency' && active.id !== 'family' && active.id !== 'education' && active.id !== 'experience' && active.id !== 'identity' && active.id !== 'bank' && pending.length > 0)
+                ) && (
                   <div className="border-t border-[#EDD7BE] bg-[#FDF8F0] px-5 py-5 sm:px-7 sm:py-6">
                     <div className="flex items-center gap-2.5">
                       <Clock size={18} className="text-[#9B6A38]" aria-hidden="true" />
                       <h3 className="text-base font-black text-stone-900">Pending requests</h3>
                       <span className="rounded-full bg-[#815526] px-2 py-0.5 text-xs font-black tabular-nums text-white">{pending.length}</span>
                     </div>
-                    {active.id === 'personal' && (
+                    {(active.id === 'personal' || active.id === 'addresses' || active.id === 'emergency' || active.id === 'family' || active.id === 'education' || active.id === 'experience' || active.id === 'identity' || active.id === 'bank') && (
                       <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
-                        <p className="text-sm text-stone-600">Only pending requests are available here. Your profile changes after admin approval.</p>
-                        <button type="button" onClick={() => void dispatch(fetchEmployeeProfile())} className={`text-sm font-bold text-[#815526] underline underline-offset-2 ${focusRing}`}>Refresh status</button>
+                        <p className="text-sm text-stone-600">
+                          Only pending requests are available here. Your profile changes after admin approval.
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => active.api ? void dispatch(fetchProfileSection(active.api)) : void dispatch(fetchEmployeeProfile())}
+                          className={`text-sm font-bold text-[#815526] underline underline-offset-2 ${focusRing}`}
+                        >
+                          Refresh status
+                        </button>
                       </div>
                     )}
-                    {pending.length === 0 && <p className="mt-4 text-sm text-stone-600">No pending personal details requests.</p>}
+                    {pending.length === 0 && (
+                      <p className="mt-4 text-sm text-stone-600">
+                        {active.id === 'personal' ? 'No pending personal details requests.' : active.id === 'addresses' ? 'No pending address requests.' : active.id === 'emergency' ? 'No pending emergency contact requests.' : active.id === 'family' ? 'No pending family member requests.' : active.id === 'education' ? 'No pending qualification requests.' : active.id === 'experience' ? 'No pending work experience requests.' : active.id === 'identity' ? 'No pending identity detail requests.' : active.id === 'bank' ? 'No pending bank detail requests.' : 'No pending requests.'}
+                      </p>
+                    )}
                     <div className="mt-4 space-y-3">
                       {pending.map((item) => (
                         <div key={item.id} className="rounded-2xl border border-[#EDD7BE] bg-white px-4 py-3.5 shadow-sm">
@@ -579,13 +697,19 @@ export default function ProfilePage() {
                           {item.created_at && !Number.isNaN(Date.parse(item.created_at)) && <p className="mt-2 text-xs text-stone-500">Submitted {new Date(item.created_at).toLocaleString('en-IN')}</p>}
                           {item.requested_data && (
                             <dl className="mt-3 grid gap-3 border-t border-[#F3E6D3] pt-3 sm:grid-cols-2 xl:grid-cols-3">
-                              {Object.entries(item.requested_data).filter(([key, value]) => active.id !== 'personal' || !item.existing_data || !valuesMatch(item.existing_data[key], value, active.fields.find((field) => field.key === key))).map(([key, value]) => (
-                                <div key={key} className="min-w-0 text-sm">
-                                  <dt className="text-stone-600">{active.fields.find((field) => field.key === key)?.label || key.replaceAll('_', ' ')}</dt>
-                                  {active.id === 'personal' && item.existing_data && <dd className="mt-0.5 break-words text-stone-500">Current: {displayValue(item.existing_data[key], active.fields.find((field) => field.key === key)) || 'Not provided'}</dd>}
-                                  <dd className="mt-0.5 break-words font-semibold text-stone-800">{displayValue(value, active.fields.find((field) => field.key === key)) || 'Not provided'}</dd>
-                                </div>
-                              ))}
+                              {Object.entries(item.requested_data)
+                                .filter(([key, value]) => !item.existing_data || !valuesMatch(item.existing_data[key], value, active.fields.find((field) => field.key === key)))
+                                .map(([key, value]) => (
+                                  <div key={key} className="min-w-0 text-sm">
+                                    <dt className="text-stone-600">{active.fields.find((field) => field.key === key)?.label || key.replaceAll('_', ' ')}</dt>
+                                    {(active.id === 'personal' || active.id === 'emergency' || active.id === 'family') && item.existing_data && (
+                                      <dd className="mt-0.5 break-words text-stone-500">
+                                        Current: {displayValue(item.existing_data[key], active.fields.find((field) => field.key === key)) || 'Not provided'}
+                                      </dd>
+                                    )}
+                                    <dd className="mt-0.5 break-words font-semibold text-stone-800">{displayValue(value, active.fields.find((field) => field.key === key)) || 'Not provided'}</dd>
+                                  </div>
+                                ))}
                             </dl>
                           )}
                         </div>

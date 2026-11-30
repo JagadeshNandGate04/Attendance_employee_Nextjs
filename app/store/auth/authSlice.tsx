@@ -516,15 +516,43 @@ export const changePassword =
 
 export const performLogout =
   () => async (dispatch: AppDispatch) => {
-    if (typeof window !== "undefined") {
-      clearAuthStorage();
-      clearSessionQuote();
+    let message = "Logged out successfully.";
+    let success = true;
+
+    try {
+      if (typeof window !== "undefined") {
+        const token = localStorage.getItem("token");
+        const response = await fetch(getApiUrl("/api/v1/auth/logout"), {
+          method: "POST",
+          headers: {
+            Accept: "application/json",
+            ...(token ? { Authorization: "Bearer ".concat(token) } : {}),
+          },
+        });
+
+        const data = (await response.json().catch(() => null)) as ApiResponse<null> | null;
+        if (!response.ok || !data?.success) {
+          success = false;
+          message = data?.message || `Logout request failed (${response.status}).`;
+          console.error("Server logout failed:", message);
+        } else if (data.message) {
+          message = data.message;
+        }
+      }
+    } catch (error: unknown) {
+      success = false;
+      message = error instanceof Error ? error.message : "Logout request failed.";
+      console.error("Server logout failed:", message);
+    } finally {
+      if (typeof window !== "undefined") {
+        clearAuthStorage();
+        clearSessionQuote();
+      }
+      dispatch(logout());
     }
 
-    dispatch(logout());
-
     return {
-      success: true,
-      message: "Logged out successfully",
+      success,
+      message,
     };
   };

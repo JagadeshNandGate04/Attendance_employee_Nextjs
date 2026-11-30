@@ -24,12 +24,23 @@ export const isAnnouncementNotification = (notification: EmployeeNotification) =
 const toLocalISODate = (date: Date) =>
   `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 
+const isDateOnly = (value: string) => /^\d{4}-\d{2}-\d{2}$/.test(value.trim());
+
 export const isActiveAnnouncementNotification = (
   notification: EmployeeNotification,
   now = new Date()
-) =>
-  isAnnouncementNotification(notification) &&
-  (!notification.expires_on || notification.expires_on.slice(0, 10) >= toLocalISODate(now));
+) => {
+  if (!isAnnouncementNotification(notification)) return false;
+  if (!notification.expires_on) return true;
+
+  const expiresOn = notification.expires_on.trim();
+  if (isDateOnly(expiresOn)) return expiresOn >= toLocalISODate(now);
+
+  const parsed = new Date(expiresOn);
+  if (!Number.isNaN(parsed.getTime())) return parsed.getTime() >= now.getTime();
+
+  return expiresOn.slice(0, 10) >= toLocalISODate(now);
+};
 
 export const getNotificationHref = (notification: EmployeeNotification) => {
   const type = notification.type.trim().toUpperCase();
