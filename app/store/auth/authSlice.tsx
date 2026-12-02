@@ -41,6 +41,21 @@ export interface ChangePasswordRequest {
   new_password: string;
 }
 
+export interface ForgotPasswordRequest {
+  email: string;
+}
+
+export interface VerifyResetOtpRequest {
+  email: string;
+  otp: string;
+}
+
+export interface ResetPasswordRequest {
+  email: string;
+  reset_token: string;
+  new_password: string;
+}
+
 // ===============================
 // RESPONSE INTERFACES
 // ===============================
@@ -56,6 +71,10 @@ interface RefreshResponseData {
   token: string;
   expires_in: number;
   refresh_token?: string;
+}
+
+interface ResetTokenResponseData {
+  reset_token: string;
 }
 
 interface ApiResponse<T> {
@@ -341,6 +360,147 @@ export const login =
       dispatch(loginFailure(message));
 
       return { success: false, message };
+    }
+  };
+
+// ===============================
+// FORGOT PASSWORD API
+// POST /api/v1/auth/forgot-password
+// ===============================
+
+export const forgotPassword =
+  (payload: ForgotPasswordRequest) =>
+  async () => {
+    try {
+      const response = await fetch(
+        getApiUrl("/api/v1/auth/forgot-password"),
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify(payload),
+        }
+      );
+
+      const data: ApiResponse<null> = await response.json();
+
+      if (!response.ok || !data.success) {
+        return {
+          success: false,
+          message:
+            data.message ||
+            "Unable to process password reset request.",
+        };
+      }
+
+      return {
+        success: true,
+        message:
+          data.message ||
+          "If an account exists with this email, a password reset OTP has been sent.",
+      };
+    } catch (error: unknown) {
+      const message =
+        error instanceof Error ? error.message : "Unknown error";
+
+      return {
+        success: false,
+        message,
+      };
+    }
+  };
+
+// ===============================
+// VERIFY RESET OTP API
+// POST /api/v1/auth/verify-reset-otp
+// ===============================
+
+export const verifyResetOtp =
+  (payload: VerifyResetOtpRequest) =>
+  async () => {
+    try {
+      const response = await fetch(
+        getApiUrl("/api/v1/auth/verify-reset-otp"),
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify(payload),
+        }
+      );
+
+      const data: ApiResponse<ResetTokenResponseData> =
+        await response.json();
+
+      if (!response.ok || !data.success || !data.data?.reset_token) {
+        return {
+          success: false,
+          message:
+            data.message || "OTP verification failed.",
+        };
+      }
+
+      return {
+        success: true,
+        message: data.message || "OTP verified successfully.",
+        data: data.data,
+      };
+    } catch (error: unknown) {
+      const message =
+        error instanceof Error ? error.message : "Unknown error";
+
+      return {
+        success: false,
+        message,
+      };
+    }
+  };
+
+// ===============================
+// RESET PASSWORD API
+// POST /api/v1/auth/reset-password
+// ===============================
+
+export const resetPassword =
+  (payload: ResetPasswordRequest) =>
+  async () => {
+    try {
+      const response = await fetch(
+        getApiUrl("/api/v1/auth/reset-password"),
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify(payload),
+        }
+      );
+
+      const data: ApiResponse<null> = await response.json();
+
+      if (!response.ok || !data.success) {
+        return {
+          success: false,
+          message:
+            data.message || "Unable to reset password.",
+        };
+      }
+
+      return {
+        success: true,
+        message:
+          data.message || "Your password has been reset successfully.",
+      };
+    } catch (error: unknown) {
+      const message =
+        error instanceof Error ? error.message : "Unknown error";
+
+      return {
+        success: false,
+        message,
+      };
     }
   };
 

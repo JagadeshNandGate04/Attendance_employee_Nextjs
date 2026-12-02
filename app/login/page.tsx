@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useAppDispatch } from '@/app/store/hooks';
 import { login } from '@/app/store/auth/authSlice';
 import ChangePasswordModal from '@/app/components/ChangePasswordModal';
+import ForgotPasswordModal from '@/app/components/ForgotPasswordModal';
 
 const TIMEZONE = 'Asia/Kolkata';
 const MONTH_NAMES = [
@@ -142,6 +143,7 @@ export default function EmployeeLoginPage() {
   const router = useRouter();
   const [error, setError] = useState('');
   const [showChangePassword, setShowChangePassword] = useState(false);
+  const [showForgotPassword, setShowForgotPassword] = useState(false);
   const [employeeId, setEmployeeId] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -368,10 +370,10 @@ export default function EmployeeLoginPage() {
                     </label>
                     <button
                       type="button"
-                      onClick={() => setShowChangePassword(true)}
+                      onClick={() => setShowForgotPassword(true)}
                       className="text-sm font-bold text-[#C87961] hover:text-[#B86A54] hover:underline"
                     >
-                      Change password
+                      Forgot password
                     </button>
                   </div>
                   <div className="relative flex items-center">
@@ -409,7 +411,6 @@ export default function EmployeeLoginPage() {
                 {error && (
                   <p role="alert" className="text-sm font-bold text-[#B24832] bg-[#FAEEE5] px-4 py-2.5 rounded-lg border border-[#F3D7CB]">{error}</p>
                 )}
-
                 <button
                   type="submit"
                   disabled={status === 'loading'}
@@ -464,6 +465,13 @@ export default function EmployeeLoginPage() {
       </main>
 
       <ChangePasswordModal open={showChangePassword} onClose={() => setShowChangePassword(false)} />
+      {showForgotPassword && (
+        <ForgotPasswordModal
+          open={showForgotPassword}
+          onClose={() => setShowForgotPassword(false)}
+          initialEmail={employeeId}
+        />
+      )}
     </div>
   );
 }
