@@ -31,6 +31,7 @@ type TimePickerProps = {
   placeholder?: string;
   ariaLabel: string;
   align?: 'left' | 'right';
+  disabled?: boolean;
 };
 
 const HOURS = Array.from({ length: 12 }, (_, i) => i + 1);
@@ -42,6 +43,7 @@ export default function TimePicker({
   placeholder = 'Select time',
   ariaLabel,
   align = 'left',
+  disabled = false,
 }: TimePickerProps) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -86,13 +88,18 @@ export default function TimePicker({
     <div ref={rootRef} className="relative mt-2">
       <button
         type="button"
+        disabled={disabled}
         aria-label={ariaLabel}
         aria-haspopup="dialog"
         aria-expanded={open}
-        onClick={() => setOpen((o) => !o)}
+        onClick={() => {
+          if (!disabled) setOpen((o) => !o);
+        }}
         className={`flex w-full items-center justify-between gap-2 rounded-2xl border bg-white px-4 py-3 text-left text-sm font-semibold shadow-xs outline-none transition hover:border-[#707C65]/60 focus-visible:border-[#5D6953] focus-visible:ring-2 focus-visible:ring-[#5D6953]/20 ${
           open ? 'border-[#5D6953] ring-2 ring-[#5D6953]/20' : 'border-[#E5DDCE]'
-        } ${value ? 'text-stone-900' : 'font-medium text-stone-400'}`}
+        } ${value ? 'text-stone-900' : 'font-medium text-stone-400'} ${
+          disabled ? 'cursor-not-allowed bg-[#F6F8F3] opacity-80' : ''
+        }`}
       >
         <span>{formatTime12(value) || placeholder}</span>
         <svg className="h-4 w-4 shrink-0 text-[#5D6953]" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24" aria-hidden="true">
@@ -117,14 +124,14 @@ export default function TimePicker({
           <div className="grid grid-cols-[1fr_1fr_0.8fr] gap-2 p-3">
             <div>
               <p className="pb-1 text-center text-xs font-black uppercase text-[#9B6A38]">Hour</p>
-              <div data-scroll="true" className="relative h-52 space-y-1 overflow-y-auto pr-1">
+              <div data-scroll="true" className="relative h-52 snap-y snap-mandatory space-y-1 overflow-y-auto overscroll-contain pr-1">
                 {HOURS.map((h) => (
                   <button
                     key={h}
                     type="button"
                     data-selected={current?.h12 === h}
                     onClick={() => setHour(h)}
-                    className={optionClass(current?.h12 === h)}
+                    className={`${optionClass(current?.h12 === h)} snap-center`}
                   >
                     {pad(h)}
                   </button>
@@ -133,14 +140,14 @@ export default function TimePicker({
             </div>
             <div>
               <p className="pb-1 text-center text-xs font-black uppercase text-[#9B6A38]">Min</p>
-              <div data-scroll="true" className="relative h-52 space-y-1 overflow-y-auto pr-1">
+              <div data-scroll="true" className="relative h-52 snap-y snap-mandatory space-y-1 overflow-y-auto overscroll-contain pr-1">
                 {MINUTES.map((m) => (
                   <button
                     key={m}
                     type="button"
                     data-selected={current?.minute === m}
                     onClick={() => setMinute(m)}
-                    className={optionClass(current?.minute === m)}
+                    className={`${optionClass(current?.minute === m)} snap-center`}
                   >
                     {pad(m)}
                   </button>

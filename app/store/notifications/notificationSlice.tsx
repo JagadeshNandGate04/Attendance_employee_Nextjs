@@ -45,9 +45,28 @@ export const isActiveAnnouncementNotification = (
 export const getNotificationHref = (notification: EmployeeNotification) => {
   const type = notification.type.trim().toUpperCase();
   const entityType = notification.entity_type?.trim().toLowerCase();
+  const requestSignals = [
+    type,
+    entityType,
+    typeof notification.data.request_type === "string" ? notification.data.request_type : null,
+    typeof notification.data.request_category === "string"
+      ? notification.data.request_category
+      : null,
+  ]
+    .filter((value): value is string => Boolean(value))
+    .map((value) => value.toUpperCase());
 
   if (type === "PAYSLIP_PUBLISHED" || entityType === "payslip") return "/payslip";
   if (type === "WORKDAY_SWAP" || entityType === "workday_swap_groups") return "/attendance";
+  if (requestSignals.some((value) => value.includes("LEAVE"))) {
+    return "/requests?tab=LEAVE";
+  }
+  if (requestSignals.some((value) => value.includes("PERMISSION"))) {
+    return "/requests?tab=PERMISSION";
+  }
+  if (requestSignals.some((value) => value.includes("REGULAR"))) {
+    return "/requests?tab=REGULARIZE";
+  }
   return `/notifications#notification-${encodeURIComponent(notification.id)}`;
 };
 

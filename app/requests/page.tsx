@@ -545,7 +545,14 @@ export default function EmployeeRequestsPage() {
     regularizationRequestsLoading,
     regularizationRequestsError,
   } = useAppSelector((state) => state.requests);
-  const [activeTab, setActiveTab] = useState<'ALL' | 'LEAVE' | 'PERMISSION' | 'REGULARIZE'>('ALL');
+  const [activeTab, setActiveTab] = useState<'ALL' | 'LEAVE' | 'PERMISSION' | 'REGULARIZE'>(() => {
+    const requestedTab = new URLSearchParams(window.location.search).get('tab');
+    return requestedTab === 'LEAVE' ||
+      requestedTab === 'PERMISSION' ||
+      requestedTab === 'REGULARIZE'
+      ? requestedTab
+      : 'ALL';
+  });
   const [statusFilter, setStatusFilter] = useState<string>('All');
   const [selectedMonth, setSelectedMonth] = useState('');
   const [recentRequests, setRecentRequests] = useState<RequestRecord[]>([]);
@@ -1215,15 +1222,7 @@ export default function EmployeeRequestsPage() {
                           <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#9B6A38]" aria-hidden="true" />
                           Awaiting review
                         </span>
-                      ) : row.status === 'APPROVED' ? (
-                        <button
-                          type="button"
-                          onClick={() => alert(`View receipt for ${row.id}`)}
-                          className={`rounded-xl border border-[#D9E2D2] bg-[#F6F8F3] px-4 py-2 text-sm font-bold text-[#46513F] shadow-xs transition hover:border-[#5D6953] hover:bg-[#EAF0E6] active:scale-95 ${focusRing}`}
-                        >
-                          View receipt
-                        </button>
-                      ) : (
+                      ) : row.status === 'APPROVED' ? null : (
                         <span className="text-sm font-bold text-stone-400">Closed</span>
                       )}
                     </div>

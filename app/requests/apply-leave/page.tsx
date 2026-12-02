@@ -30,7 +30,6 @@ const SESSION_OPTIONS = [
 const ATTENDANCE_LABELS: Record<string, string> = {
   CASUAL_LEAVE: 'Casual leave',
   SICK_LEAVE: 'Sick leave',
-  EARNED_LEAVE: 'Earned leave',
   OTHER: 'Other',
 };
 
@@ -111,6 +110,23 @@ export default function ApplyLeavePage() {
   const [attachmentName, setAttachmentName] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [submitted, setSubmitted] = useState(false);
+  const isHalfDay = sessionType !== 'FULL_DAY';
+  const setSessionTypeAndDates = (nextSessionType: string) => {
+    setSessionType(nextSessionType);
+    if (nextSessionType !== 'FULL_DAY') {
+      setForm((current) => {
+        const date = current.from_date ?? current.to_date ?? initialDate;
+        return { ...current, from_date: date, to_date: date };
+      });
+    }
+  };
+  const setLeaveDate = (value: string) => {
+    setForm((current) =>
+      isHalfDay
+        ? { ...current, from_date: value, to_date: value }
+        : { ...current, from_date: value }
+    );
+  };
 
   const submitLeaveRequest = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -324,7 +340,7 @@ export default function ApplyLeavePage() {
                           type="button"
                           role="radio"
                           aria-checked={active}
-                          onClick={() => setSessionType(option.value)}
+                          onClick={() => setSessionTypeAndDates(option.value)}
                           className={`flex flex-col items-start rounded-2xl px-4 py-3 text-left transition ${focusRing} ${
                             active
                               ? 'bg-[#5D6953] text-white shadow-sm'
@@ -351,30 +367,45 @@ export default function ApplyLeavePage() {
                     Dates &amp; type
                   </legend>
                   <div className="grid grid-cols-1 gap-x-5 gap-y-4 sm:grid-cols-2 xl:grid-cols-3">
-                    {/* From Date */}
-                    <div>
-                      <span className={labelClassName}>
-                        From date <span className="text-[#C85D44]">*</span>
-                      </span>
-                      <DatePicker
-                        ariaLabel="From date"
-                        value={fromDate}
-                        onChange={(value) => setForm((current) => ({ ...current, from_date: value }))}
-                      />
-                    </div>
+                    {isHalfDay ? (
+                      <div>
+                        <span className={labelClassName}>
+                          Date <span className="text-[#C85D44]">*</span>
+                        </span>
+                        <DatePicker
+                          ariaLabel="Leave date"
+                          value={fromDate}
+                          onChange={setLeaveDate}
+                        />
+                      </div>
+                    ) : (
+                      <>
+                        {/* From Date */}
+                        <div>
+                          <span className={labelClassName}>
+                            From date <span className="text-[#C85D44]">*</span>
+                          </span>
+                          <DatePicker
+                            ariaLabel="From date"
+                            value={fromDate}
+                            onChange={setLeaveDate}
+                          />
+                        </div>
 
-                    {/* To Date */}
-                    <div>
-                      <span className={labelClassName}>
-                        To date <span className="text-[#C85D44]">*</span>
-                      </span>
-                      <DatePicker
-                        ariaLabel="To date"
-                        min={fromDate || undefined}
-                        value={toDate}
-                        onChange={(value) => setForm((current) => ({ ...current, to_date: value }))}
-                      />
-                    </div>
+                        {/* To Date */}
+                        <div>
+                          <span className={labelClassName}>
+                            To date <span className="text-[#C85D44]">*</span>
+                          </span>
+                          <DatePicker
+                            ariaLabel="To date"
+                            min={fromDate || undefined}
+                            value={toDate}
+                            onChange={(value) => setForm((current) => ({ ...current, to_date: value }))}
+                          />
+                        </div>
+                      </>
+                    )}
 
                     {/* Attendance Type */}
                     <label className={`${labelClassName} sm:col-span-2 xl:col-span-1`}>
@@ -383,13 +414,20 @@ export default function ApplyLeavePage() {
                         required
                         value={attendanceType}
                         onChange={(event) => setAttendanceType(event.target.value)}
-                        className={fieldClassName}
+                        className={`${fieldClassName} bg-[#F6F8F3] text-[#46513F]`}
                       >
-                        <option value="">Select an attendance type</option>
-                        <option value="CASUAL_LEAVE">Casual leave</option>
-                        <option value="SICK_LEAVE">Sick leave</option>
-                        <option value="EARNED_LEAVE">Earned leave</option>
-                        <option value="OTHER">Other</option>
+                        <option value="" className="bg-[#F6F8F3] text-[#46513F]">
+                          Select an attendance type
+                        </option>
+                        <option value="CASUAL_LEAVE" className="bg-[#F6F8F3] text-[#46513F]">
+                          Casual leave
+                        </option>
+                        <option value="SICK_LEAVE" className="bg-[#F6F8F3] text-[#46513F]">
+                          Sick leave
+                        </option>
+                        <option value="OTHER" className="bg-[#F6F8F3] text-[#46513F]">
+                          Other
+                        </option>
                       </select>
                     </label>
                   </div>
@@ -509,14 +547,23 @@ export default function ApplyLeavePage() {
                 </div>
 
                 <div className="mt-5 space-y-2.5 border-t border-white/15 pt-4 text-sm">
-                  <div className="flex items-center justify-between gap-3">
-                    <span className="font-semibold text-[#D8DEC7]">From</span>
-                    <span className="font-black text-white">{displayDate(fromDate)}</span>
-                  </div>
-                  <div className="flex items-center justify-between gap-3">
-                    <span className="font-semibold text-[#D8DEC7]">To</span>
-                    <span className="font-black text-white">{displayDate(toDate)}</span>
-                  </div>
+                  {isHalfDay ? (
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="font-semibold text-[#D8DEC7]">Date</span>
+                      <span className="font-black text-white">{displayDate(fromDate)}</span>
+                    </div>
+                  ) : (
+                    <>
+                      <div className="flex items-center justify-between gap-3">
+                        <span className="font-semibold text-[#D8DEC7]">From</span>
+                        <span className="font-black text-white">{displayDate(fromDate)}</span>
+                      </div>
+                      <div className="flex items-center justify-between gap-3">
+                        <span className="font-semibold text-[#D8DEC7]">To</span>
+                        <span className="font-black text-white">{displayDate(toDate)}</span>
+                      </div>
+                    </>
+                  )}
                   <div className="flex items-center justify-between gap-3">
                     <span className="font-semibold text-[#D8DEC7]">Session</span>
                     <span className="font-black text-white">{sessionLabel}</span>

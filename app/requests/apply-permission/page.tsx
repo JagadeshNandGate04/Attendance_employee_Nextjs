@@ -81,6 +81,14 @@ function getMinutesBetween(startTime: string, endTime: string) {
   return endHour * 60 + endMinute - (startHour * 60 + startMinute);
 }
 
+function addMinutesToTime(time: string, minutes: number) {
+  const [hours, currentMinutes] = time.split(':').map(Number);
+  if (!Number.isInteger(hours) || !Number.isInteger(currentMinutes)) return '';
+
+  const totalMinutes = (hours * 60 + currentMinutes + minutes) % (24 * 60);
+  return `${String(Math.floor(totalMinutes / 60)).padStart(2, '0')}:${String(totalMinutes % 60).padStart(2, '0')}`;
+}
+
 export default function ApplyPermissionPage() {
   const dispatch = useAppDispatch();
   const isSubmitting = useAppSelector((state) => state.requests.applyingPermission);
@@ -101,6 +109,14 @@ export default function ApplyPermissionPage() {
   // Real-time calculated duration helper
   const computedMinutes =
     form.start_time && form.end_time ? getMinutesBetween(form.start_time, form.end_time) : 0;
+  const updateStartTime = (startTime: string) => {
+    const slotMinutes = Number(form.permission_count) * 30;
+    setForm((current) => ({
+      ...current,
+      start_time: startTime,
+      end_time: startTime ? addMinutesToTime(startTime, slotMinutes) : '',
+    }));
+  };
 
   const submitPermissionRequest = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -307,6 +323,7 @@ export default function ApplyPermissionPage() {
                   Specify the date, exact time duration, and reason for your out-of-office slot.
                 </p>
               </div>
+              
 
               <form className="space-y-6 p-4 sm:p-6" onSubmit={submitPermissionRequest}>
                 {/* Group 1: Session */}
@@ -357,7 +374,13 @@ export default function ApplyPermissionPage() {
                         required
                         value={form.permission_count}
                         onChange={(event) =>
-                          setForm((current) => ({ ...current, permission_count: event.target.value }))
+                          setForm((current) => ({
+                            ...current,
+                            permission_count: event.target.value,
+                            end_time: current.start_time
+                              ? addMinutesToTime(current.start_time, Number(event.target.value) * 30)
+                              : '',
+                          }))
                         }
                         className={fieldClassName}
                       >
@@ -397,7 +420,7 @@ export default function ApplyPermissionPage() {
                       <TimePicker
                         ariaLabel="Start time"
                         value={form.start_time}
-                        onChange={(value) => setForm((current) => ({ ...current, start_time: value }))}
+                        onChange={updateStartTime}
                       />
                     </div>
 
@@ -409,7 +432,8 @@ export default function ApplyPermissionPage() {
                       <TimePicker
                         ariaLabel="End time"
                         value={form.end_time}
-                        onChange={(value) => setForm((current) => ({ ...current, end_time: value }))}
+                        onChange={() => undefined}
+                        disabled
                       />
                     </div>
 
